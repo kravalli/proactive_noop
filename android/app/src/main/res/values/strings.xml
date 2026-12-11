@@ -213,6 +213,23 @@
     </plurals>
     <string name="trends_charge">Charge</string>
     <string name="trends_effort">Effort</string>
+    <string name="trends_pick_metric">Metric · %1$s</string>
+    <string name="trends_period_days">%1$d days</string>
+    <string name="trends_more_periods">More periods</string>
+    <string name="trends_metric_unit">%1$s (%2$s)</string>
+    <string name="trends_date_bounds">%1$s – %2$s</string>
+    <string name="trends_training_load_units">Daily Effort load points</string>
+    <string name="trends_loading_series">Loading readings…</string>
+    <string name="trends_failed_series">Could not load readings.</string>
+    <string name="trends_empty_period">No readings in this period.</string>
+    <string name="trends_coverage">%1$d days with readings · %2$d days without readings</string>
+    <string name="trends_demo_source">Demo data</string>
+    <string name="trends_unknown_source">Source unavailable</string>
+    <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_previous_reading">Previous reading</string>
+    <string name="trends_next_reading">Next reading</string>
+    <string name="trends_score_unit">/100</string>
+    <string name="trends_recovery_history_daily">Recovery history</string>
     <string name="trends_rest">Rest</string>
     <string name="trends_hrv_full">Heart rate variability</string>
     <string name="trends_resting_hr_full">Resting heart rate</string>
