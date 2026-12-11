@@ -115,6 +115,23 @@
     </plurals>
     <string name="trends_charge">Ladung</string>
     <string name="trends_effort">Anstrengung</string>
+    <string name="trends_pick_metric">Messwert · %1$s</string>
+    <string name="trends_period_days">%1$d Tage</string>
+    <string name="trends_more_periods">Weitere Zeiträume</string>
+    <string name="trends_metric_unit">%1$s (%2$s)</string>
+    <string name="trends_date_bounds">%1$s – %2$s</string>
+    <string name="trends_loading_series">Messwerte werden geladen…</string>
+    <string name="trends_failed_series">Messwerte konnten nicht geladen werden.</string>
+    <string name="trends_empty_period">Keine Messwerte in diesem Zeitraum.</string>
+    <string name="trends_coverage">%1$d Tage mit Messwerten · %2$d Tage ohne Messwerte</string>
+    <string name="trends_demo_source">Demodaten</string>
+    <string name="trends_unknown_source">Quelle nicht verfügbar</string>
+    <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_previous_reading">Vorheriger Messwert</string>
+    <string name="trends_next_reading">Nächster Messwert</string>
+    <string name="trends_score_unit">/100</string>
+    <string name="trends_recovery_history_daily">Erholungsverlauf</string>
+    <string name="trends_training_load_units">Tägliche Belastungspunkte</string>
     <string name="trends_rest">Ruhe</string>
     <string name="trends_hrv_full">Herzfrequenzvariabilität</string>
     <string name="trends_resting_hr_full">Ruheherzfrequenz</string>

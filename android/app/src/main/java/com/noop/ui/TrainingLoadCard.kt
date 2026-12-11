@@ -81,6 +81,16 @@ fun TrainingLoadCard(days: List<DailyMetric>, modifier: Modifier = Modifier) {
                     LegendDot(Palette.gold, stringResource(R.string.trends_tl_legend_ctl))
                     LegendDot(Palette.metricAmber, stringResource(R.string.trends_tl_legend_atl))
                 }
+                Text(
+                    stringResource(R.string.trends_date_bounds, result.points.first().day, result.points.last().day),
+                    style = NoopType.footnote,
+                    color = Palette.textSecondary,
+                )
+                Text(
+                    stringResource(R.string.trends_training_load_units),
+                    style = NoopType.footnote,
+                    color = Palette.textSecondary,
+                )
                 TwoLineChart(result.points, Modifier.fillMaxWidth().height(Metrics.chartHeight))
                 Row(Modifier.fillMaxWidth()) {
                     // CTL/ATL are universal training-science acronyms (like HRV/SpO2) — same in every language.

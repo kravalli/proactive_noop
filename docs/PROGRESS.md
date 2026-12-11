@@ -11,11 +11,43 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Planned | Pending | 001 and [metric catalog](METRIC_CATALOG.md) | Inventory displayed metrics and verify provenance and calculation references. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
-| [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
+| [006 Trends](../specs/006-trends.md) | Android chart slice verified on `codex/006-trends` | Full JVM, both debug builds, two API 34 Compose tests and Linux localization passed. Feature acceptance pending. | 001/002 integrated. Explanation routing awaits 003. | Bind one About this metric action after 003 integrates and complete manual acceptance. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Planned | Pending | 001–003 and Swift/Android parity audit | Reconcile [WORKOUT_PARITY.md](WORKOUT_PARITY.md) with the current source and confirm tracker scope. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
+
+## 006 Android chart slice on 2026-12-11
+
+The linked worktree starts at integration base `22cdbea7`, which includes Features
+001 and 002. Feature 003's pending shared sheet is tracked in PR #6. In the first
+selector the wearer confirmed that empty periods stay selected and that the
+eventual explanation uses one labelled About this metric action.
+
+The chart slice connects five existing series to calendar bounds, segmented lines
+and date-positioned bars. The selected date, unit, value and available source
+are shown in text with previous/next actions. Recovery history and Training Load
+label their own date domains. Where a merged daily row cannot prove exact field
+attribution, the chart reports unavailable source. Demo and resolved Rest expose
+their known provenance. Feature-wide acceptance and independent review remain open.
+
+On Windows and JDK 17 the Full debug JVM run reported 6,756 cases, with zero
+failures or errors and six pre-existing fixture-dependent skips. The first
+attempt stopped before execution because the fresh worktree lacked the generated
+Room oracle. Re-running Full KSP with incremental processing disabled regenerated
+the schema and the verification retry passed. Full debug assembled.
+Both debug APKs assembled. The Linux localization audit passed against main, and
+all 17 new chart messages have matching placeholders in every shipped Android locale.
+Both connected tests passed on NOOP_Validation_API_34. They exercised sparse and
+empty periods, both chart styles and themes, previous/next point inspection, and
+compared the five displayed readouts with stored Demo rows, including both Effort scales.
+
+AC-01 and AC-02 have chart-slice evidence from calendar and connected tests.
+AC-03 has readout and seeded-value evidence. Explanation routing, spoken TalkBack,
+large-text walkthroughs and captures remain pending. AC-04 has selector and
+empty-period coverage. Secondary-route preservation still needs a walkthrough.
+Fresh Demo launch reached the first-launch declarations, which require the wearer.
+The seeded-value check used the connected test harness.
 
 ## 001 validation
 
