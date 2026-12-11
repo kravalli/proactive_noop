@@ -1553,6 +1553,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val distanceM: Double = 0.0,
         val paceSecPerKm: Double? = null,
         val liveStrain: Double = 0.0,
+        val hasLiveStrain: Boolean = false,
         val avgHr: Int = 0,
         val peakHr: Int = 0,
         val pausedAtMs: Long? = null,
@@ -1700,6 +1701,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _activeWorkout.value = ActiveWorkout(
             startMs = snap.startMs, sport = sport, gpsEnabled = false,
             samples = snap.samples, avgHr = snap.avgHr, peakHr = snap.peakHr, liveStrain = snap.liveStrain,
+            // Legacy snapshots use zero for both an unavailable score and a calculated zero.
+            hasLiveStrain = snap.liveStrain != 0.0 || calculateLiveWorkoutStrain(snap.samples) == 0.0,
             pausedAtMs = snap.pausedAtMs, pausedDurationMs = snap.pausedDurationMs,
         )
     }
@@ -1848,6 +1851,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun calculateLiveWorkoutStrain(samples: List<HrSample>): Double? =
+        StrainScorer.strain(
+            samples, maxHR = profileStore.hrMax.toDouble(),
+            method = NoopPrefs.effortMethod(appContext), sex = profileStore.sex,
+        )
+
     /** Append the current smoothed bpm to the active workout and recompute its running strain. Called
      *  from ingestHr on every fresh sample; a no-op when no workout is running. */
     private fun captureWorkoutSample(bpm: Int) {
@@ -1871,12 +1880,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val s = w.samples + HrSample(deviceId = deviceId, ts = ts, bpm = bpm)
-        val strain = StrainScorer.strain(
-            s, maxHR = profileStore.hrMax.toDouble(),
-            method = NoopPrefs.effortMethod(appContext), sex = profileStore.sex) ?: 0.0
+        val strain = calculateLiveWorkoutStrain(s)
         val updated = w.copy(
             // Grown by comparison, not recomputed from `s`, so a peak folded in from a repeated second is kept.
-            samples = s, avgHr = s.sumOf { it.bpm } / s.size, peakHr = maxOf(w.peakHr, bpm), liveStrain = strain,
+            samples = s, avgHr = s.sumOf { it.bpm } / s.size, peakHr = maxOf(w.peakHr, bpm), liveStrain = strain ?: 0.0,
+            hasLiveStrain = strain != null,
         )
         _activeWorkout.value = updated
         // Re-snapshot the durable non-GPS session so a process kill keeps the latest accumulated HR (#529).

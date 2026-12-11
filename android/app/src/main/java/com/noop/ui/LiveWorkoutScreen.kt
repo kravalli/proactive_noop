@@ -68,7 +68,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
     val activeWorkout by vm.activeWorkout.collectAsStateWithLifecycle()
     // Additive: instantaneous speed/cadence/power from a connected standard fitness sensor (RSC/CSC/CPS),
     // read ALONGSIDE HR by the SourceCoordinator's isolated StandardHrSource. Empty (all-null) when no such
-    // sensor is feeding, so the readout below hides entirely — a plain HR-only workout looks unchanged. HR
+    // sensor is feeding, so the readout reports that these readings are unavailable. HR
     // / zone / effort above are untouched.
     val sensor by remember(context) {
         (context.applicationContext as com.noop.NoopApplication).sourceCoordinator.sensorMetrics
@@ -174,14 +174,21 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
             }
 
             // Centered live-HR hero — tinted to the current zone; the zone label sits on the zone rail below.
-            HeroHeartRate(bpm = bpm, zone = zone)
+            if (bpm == null) {
+                WorkoutAvailabilityText(uiString(R.string.workout_live_hr_unavailable))
+            } else {
+                HeroHeartRate(bpm = bpm, zone = zone)
+            }
 
             // The accumulating Effort — same liveStrain source and 0–21 / 0–100 scale, rendered as a centered
             // free metric to sit alongside TIME and HEART RATE. Keeps the "of N" scale the iOS redesign dropped.
-            EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale)
+            val hasEffortData = w.hasLiveStrain
+            if (hasEffortData) {
+                EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale)
+            }
 
             // Zone section — the zone label capsule on the header row, the five-segment rail, and the band.
-            ZoneRail(zone = zone, zoneSet = zoneSet)
+            if (bpm != null) ZoneRail(zone = zone, zoneSet = zoneSet)
 
             // Live stats grid — avg / peak / effort, from the captured window.
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
@@ -189,16 +196,20 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                     accent = if (w.avgHr > 0) Palette.metricRose else Palette.textPrimary)
                 StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_peak_c83dbbd3), value = if (w.peakHr > 0) "${w.peakHr}" else "—",
                     accent = if (w.peakHr > 0) Palette.metricRose else Palette.textPrimary)
-                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_effort_8c974bc6), value = UnitFormatter.effortDisplay(w.liveStrain, effortScale),
+                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_effort_8c974bc6), value = if (hasEffortData) UnitFormatter.effortDisplay(w.liveStrain, effortScale) else "—",
                     accent = Palette.strainColor(w.liveStrain))
             }
 
             // Live GPS distance + average pace for distance sports (#1195). The values are already computed
             // and published on every accepted fix (mirrored from GpsSession into ActiveWorkout) — this only
             // surfaces them live, where before they appeared solely in the post-workout detail. Hidden until
-            // the first accepted fix, so a denied-permission session shows no empty tiles. Reuses the already
+            // two accepted fixes, so distance is shown only when the track can measure it. Reuses the already
             // localized "Distance"/"Pace" labels. Mirrors the iOS DistancePaceRowIfPresent leaf.
-            if (w.gpsEnabled && w.track.isNotEmpty()) {
+            if (!w.gpsEnabled) {
+                WorkoutAvailabilityText(uiString(R.string.workout_live_gps_off))
+            } else if (w.track.size < 2) {
+                WorkoutAvailabilityText(uiString(R.string.workout_live_gps_waiting))
+            } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
                     StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_distance_42320809),
                         value = UnitFormatter.distanceFromMeters(w.distanceM, unitSystem), accent = Palette.effortColor)
@@ -207,7 +218,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                 }
             }
 
-            // Additive sensor readout — only renders when a connected standard fitness sensor is feeding.
+            // Show readings reported by the sensor, or an explicit unavailable state.
             SensorRow(sensor)
 
             // #845: a fixed gap before End instead of a weighted Spacer. A weight needs a bounded height to
@@ -305,7 +316,10 @@ private fun SensorRow(sensor: StandardHrSource.SensorMetrics) {
     val speed = UnitFormatter.speedFromKilometersPerHour(sensor.speedKmh, unitSystem)
     val cadence = StandardHrSource.formatCadence(sensor.cadence)
     val power = StandardHrSource.formatPowerWatts(sensor.powerWatts)
-    if (speed == null && cadence == null && power == null) return
+    if (speed == null && cadence == null && power == null) {
+        WorkoutAvailabilityText(uiString(R.string.workout_live_motion_unavailable))
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Overline("Sensor")
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
@@ -320,6 +334,11 @@ private fun SensorRow(sensor: StandardHrSource.SensorMetrics) {
             }
         }
     }
+}
+
+@Composable
+private fun WorkoutAvailabilityText(text: String) {
+    Text(text, style = NoopType.body, color = Palette.textSecondary)
 }
 
 @Composable

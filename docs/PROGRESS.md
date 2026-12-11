@@ -12,10 +12,46 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Planned | Pending | 001–003 and Swift/Android parity audit | Reconcile [WORKOUT_PARITY.md](WORKOUT_PARITY.md) with the current source and confirm tracker scope. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 implemented on `codex/007-workout-tracker` from `main` at `22cdbea7` | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. | Feature 003 integration gates shared explanations. Import requires a representative fixture, and schema requires separate approval. | See [implementation plan](WORKOUT_IMPLEMENTATION_PLAN.md). Import and schema work remain pending. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
+
+## 007 slice 1 on 2026-12-11
+
+The working diff on `22cdbea7` keeps Workout history and the existing start,
+recording, pause, end and discard handlers. Live presentation distinguishes
+unavailable HR and external sensor readings, GPS off and insufficient fixes,
+and unavailable effort versus a calculated zero. The active snapshot format
+and score calculation are preserved. The GPS flag records whether capture
+started and carries no permission-denial reason.
+
+Independent reviewer `review007` checked the application working diff and
+verified the correction for unavailable and restored zero effort. Source-hygiene
+and diff checks passed. Both Android resource tasks passed with all nine catalogs.
+The aggregate Windows localization audit passed its Android checks and reported
+existing Apple extra-locale baseline path mismatches. Apple catalogs match the base.
+
+- AC-01 and AC-02 passed for the retained tracker. All four `PrimaryNavigationTest` checks passed on
+  NOOP_Validation_API_34. Inspected unbonded history with visible Start,
+  Devices and Add, and opened and dismissed the manual Add dialog.
+  Dark theme, default text scale, empty history. Capture
+  `android/captures/007/api34-unbonded-history.png`. The wearer also confirmed bonded Start, existing history and manual Add.
+- AC-03 and AC-04 passed for the retained tracker. The final Full workout-focused JVM run passed
+  102 tests. The final Demo build compiled and launched. The incremental JVM
+  run initially lacked the generated Room schema snapshot directory. The rerun
+  supplied the checked-in Room fixture in the build output and skipped only the
+  snapshot copy task. The run did not include schema-oracle verification.
+  The wearer confirmed live availability states, end and discard confirmations,
+  one saved Strength summary and no history entry for the discarded Walking session.
+- AC-05 passed on a physical paired WHOOP, as reported by the wearer on
+  2026-12-11. The tested Full debug APK was `12.1.0-debug` (558),
+  application ID `com.noop.whoop.debug`, built from the slice 1 working diff on
+  `22cdbea7`. The wearer reported that all supplied checks passed, including
+  pause/resume, navigation and background return, HR loss and reconnection,
+  and GPS waiting and route readouts. Strap model, phone and Android version
+  were not supplied.
+- AC-06 through AC-09 pending their respective later slices.
 
 ## 001 validation
 

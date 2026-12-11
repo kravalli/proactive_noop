@@ -2891,5 +2891,9 @@
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Today your way, heart rate any app can read, and Italian</string>
     <string name="nav_workout_tab">Workout</string>
     <string name="nav_hydration_enable_in_settings">Enable hydration tracking in Settings to open the hydration log.</string>
+    <string name="workout_live_hr_unavailable">Live heart rate unavailable</string>
+    <string name="workout_live_gps_off">GPS is off for this workout</string>
+    <string name="workout_live_gps_waiting">Waiting for enough GPS fixes to measure distance</string>
+    <string name="workout_live_motion_unavailable">No live speed, cadence or power readings</string>
     <string name="nav_workout_connect_device">Connect a device before starting a live workout.</string>
 </resources>

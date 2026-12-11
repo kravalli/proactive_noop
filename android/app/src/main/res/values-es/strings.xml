@@ -2862,5 +2862,9 @@
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Hoy a tu manera, frecuencia cardíaca para cualquier aplicación e italiano</string>
     <string name="nav_workout_tab">Entreno</string>
     <string name="nav_hydration_enable_in_settings">Activa el seguimiento de hidratación en Ajustes para abrir el registro.</string>
+    <string name="workout_live_hr_unavailable">Frecuencia cardíaca en directo no disponible</string>
+    <string name="workout_live_gps_off">El GPS está desactivado para este entrenamiento</string>
+    <string name="workout_live_gps_waiting">Esperando suficientes posiciones GPS para medir la distancia</string>
+    <string name="workout_live_motion_unavailable">No hay lecturas en directo de velocidad, cadencia o potencia</string>
     <string name="nav_workout_connect_device">Conecta un dispositivo antes de iniciar un entrenamiento en directo.</string>
 </resources>

@@ -2878,5 +2878,9 @@
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Dziś po swojemu, tętno dostępne dla każdej aplikacji i język włoski</string>
     <string name="nav_workout_tab">Trening</string>
     <string name="nav_hydration_enable_in_settings">Włącz śledzenie nawodnienia w ustawieniach, aby otworzyć dziennik.</string>
+    <string name="workout_live_hr_unavailable">Tętno na żywo jest niedostępne</string>
+    <string name="workout_live_gps_off">GPS jest wyłączony dla tego treningu</string>
+    <string name="workout_live_gps_waiting">Oczekiwanie na wystarczającą liczbę pozycji GPS do pomiaru dystansu</string>
+    <string name="workout_live_motion_unavailable">Brak bieżących odczytów prędkości, kadencji lub mocy</string>
     <string name="nav_workout_connect_device">Połącz urządzenie przed rozpoczęciem treningu na żywo.</string>
 </resources>
