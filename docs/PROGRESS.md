@@ -8,7 +8,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 |---|---|---|---|---|
 | [001 Design foundation](../specs/001-design-foundation.md) | Accepted and integrated on `main` | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified and Demo approved. | Legacy Today visual issues are tracked in 004. | Use the integrated foundation for 002. |
 | [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
-| [003 Metric explanations](../specs/003-metric-explanations.md) | Planned | Pending | 001 and [metric catalog](METRIC_CATALOG.md) | Inventory displayed metrics and verify provenance and calculation references. |
+| [003 Metric explanations](../specs/003-metric-explanations.md) | Slice 1 registry and shared sheet implemented on `codex/003-metric-explanations` | Slice 1 verification below. AC-01–AC-04 pending feature-wide verification. | 001 and 002 integrated. | Bind Today and Health to the registry and sheet in slice 2. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Android chart slice verified on `codex/006-trends` | Full JVM, both debug builds, two API 34 Compose tests and Linux localization passed. Feature acceptance pending. | 001/002 integrated. Explanation routing awaits 003. | Bind one About this metric action after 003 integrates and complete manual acceptance. |
@@ -262,3 +262,59 @@ criterion, record Pass, Fail, Pending, Blocked or N/A, with a reason or link to 
 the date, branch and tested revision or working diff, commands and results, relevant emulator/API
 or hardware, and independent review result. Record unresolved blockers and the next concrete
 action in the feature row.
+
+## 005 passive Android landing on 2026-12-11
+
+Implemented the initial navigation slice on `codex/005-health-overview` from
+`main` at `22cdbea7`. The Health landing uses the existing scrollable scaffold
+and opens Vital Signs through its existing destination. Health Monitor,
+Sleep, Stress and the Hydration opt-in were retained.
+
+On Windows with JDK 17, the Demo debug APK and its instrumentation APK built.
+All four `PrimaryNavigationTest` cases passed on the API 34 validation
+emulator, including callbacks for both vital destinations and the existing
+Hydration preference behavior. App and test APK installation targeted only
+that emulator. This covers the passive slice's launcher checks for AC-01 and
+AC-02. Full fixture and accessibility checks, AC-03
+and AC-04 remain open for feature acceptance. The approved treatment is a
+labeled text explanation action after Feature 003 integrates.
+
+### Seeded Demo real-route walkthrough
+
+On 2026-12-11, walked the installed Demo debug app on
+`NOOP_Validation_API_34` (1080 × 2400 pixels, English). The seed had
+historical sleep, stress and vital records and no current-day vital snapshot.
+
+- **AC-01, passive launcher paths:** Sleep and Stress opened their existing
+  screens. With Hydration off, Health linked to Settings. Turning on
+  Hydration tracking there and pressing system Back exposed the Hydration
+  launcher. It opened the existing empty daily log and Back returned to Health.
+- **AC-02, retained routes and Back:** Sleep, Stress, Vital Signs and Health
+  Monitor each returned to Health with system Back. Back from Health returned
+  to Today. Vital Signs initially reported missing data for Today. Yesterday
+  exposed the seeded readings. HRV opened its history, including a 76 ms
+  reading dated 10 December with Whoop attribution. Back returned to Vital
+  Signs and reset its date selection to Today. The existing screen stores the
+  selected day in composition-local state. The Feature 005 diff leaves that
+  detail behavior intact.
+- **Appearance:** Visually inspected the Health landing in dark and light at
+  100% and 180% Android font scale. With Hydration enabled, all five launchers
+  and the bottom navigation labels remained readable and free of clipping or
+  overlap on this display. At 180%, verified opening Health Monitor in light
+  and Vital Signs in dark, and Back to Health in both. The dark 100% capture
+  also records the Hydration-disabled Settings affordance.
+- Captures under `android/captures/005/` include `health-dark-100.png`,
+  `health-dark-100-hydration-enabled.png`, `health-light-100.png`,
+  `health-light-180.png` and `health-dark-180.png`. Restored the emulator's
+  original dark mode and 100% font scale. Hydration remains enabled in Demo.
+
+Summary values, their labeled text explanations, AC-03 and the full AC-04
+fixture matrix remain pending Feature 003 integration. This walkthrough made
+no application changes.
+
+### Passive slice regression gate
+
+On 2026-12-11, `Tools/android/Test.ps1 -Flavor Full` passed on Windows
+with JDK 17. Gradle reported 6,752 JVM cases, with six skipped and zero
+failures or errors. `Tools/android/Build.ps1 -Flavor Both` assembled
+Full and Demo debug APKs successfully.

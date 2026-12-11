@@ -2,6 +2,9 @@
 
 ## Method
 
+The [Feature 003 Android audit](METRIC_EXPLANATIONS_AUDIT.md) maps current screens
+and data owners to the implementation plan.
+
 This is a source inventory of metric families and explanation coverage, not a medical assessment. The app has many screens and dynamic fields; the catalog groups related values and names representative source areas rather than claiming every string/resource has been exhaustively audited. Formulas are intentionally omitted unless their implementation is directly established by source comments or a dedicated calculation module. A missing explanation is a product gap, not evidence that the underlying metric is invalid.
 
 | Metric family / user-facing examples | Existing source and presentation | Explanation and interpretation coverage | Gap / redesign requirement |
