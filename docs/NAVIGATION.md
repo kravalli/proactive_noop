@@ -203,13 +203,14 @@ This does not assert pause/resume is available; confirm the parity audit before 
 
 Unknown methodology remains unknown in the sheet. Do not substitute assumed formulas or universal thresholds.
 
-## Open navigation decisions
+## Android rollout
 
-1. Where on Today should the Coach and Insights entry points sit?
-2. Which additional destinations, such as Vital Signs, belong in Health or More?
-3. Which destination becomes the post-onboarding landing screen when no strap is paired?
-4. How should the redesigned shell preserve current More-section expansion and per-tab back-stack preferences?
-5. Which contextual or experimental destinations require explicit Settings paths?
+The [Feature 002 implementation plan](../specs/002-navigation.md#2026-12-10-android-implementation-plan)
+records the audited route inventory and first-release behavior. The proposed Health tab
+starts on a passive landing screen and links to the existing Health Monitor for live vitals.
+Today provides fixed Coach, Insights and More actions alongside the existing profile
+button. The first release retains the existing expandable More groups. The destination
+hierarchy and wireframes above also show surfaces for later features.
 
 ## Implementation guardrails
 
