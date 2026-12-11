@@ -36,6 +36,11 @@ class MoreNavigationContractTest {
     }
 
     @Test
+    fun goalsRemainReachableFromMore() {
+        assertTrue(drawerGroups.any { Destination.Goals in it.items })
+    }
+
+    @Test
     fun eachDestinationHasExactlyOneRegisteredScreen() {
         val pattern = Regex("""composable\(Destination\.(\w+)\.route\)""")
         val registered = pattern.findAll(appRootSource().readText()).map { it.groupValues[1] }.sorted().toList()
