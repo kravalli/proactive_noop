@@ -1691,6 +1691,23 @@
     </plurals>
     <string name="trends_charge">Charge</string>
     <string name="trends_effort">Effort</string>
+    <string name="trends_pick_metric">Mesure · %1$s</string>
+    <string name="trends_period_days">%1$d jours</string>
+    <string name="trends_more_periods">Autres périodes</string>
+    <string name="trends_metric_unit">%1$s (%2$s)</string>
+    <string name="trends_date_bounds">%1$s – %2$s</string>
+    <string name="trends_loading_series">Chargement des relevés…</string>
+    <string name="trends_failed_series">Impossible de charger les relevés.</string>
+    <string name="trends_empty_period">Aucun relevé sur cette période.</string>
+    <string name="trends_coverage">%1$d jours avec relevés · %2$d jours sans relevés</string>
+    <string name="trends_demo_source">Données de démonstration</string>
+    <string name="trends_unknown_source">Source indisponible</string>
+    <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_previous_reading">Relevé précédent</string>
+    <string name="trends_next_reading">Relevé suivant</string>
+    <string name="trends_score_unit">/100</string>
+    <string name="trends_recovery_history_daily">Historique de récupération</string>
+    <string name="trends_training_load_units">Points de charge quotidienne</string>
     <string name="trends_rest">Repos</string>
     <string name="trends_hrv_full">Variabilité de la fréquence cardiaque</string>
     <string name="trends_resting_hr_full">Fréquence cardiaque au repos</string>
