@@ -2892,5 +2892,9 @@
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Today nach Ihren Wünschen, Herzfrequenz für jede App und Italienisch</string>
     <string name="nav_workout_tab">Training</string>
     <string name="nav_hydration_enable_in_settings">Aktiviere die Flüssigkeitserfassung in den Einstellungen, um das Trinkprotokoll zu öffnen.</string>
+    <string name="workout_live_hr_unavailable">Live-Herzfrequenz nicht verfügbar</string>
+    <string name="workout_live_gps_off">GPS ist für dieses Training ausgeschaltet</string>
+    <string name="workout_live_gps_waiting">Warte auf genügend GPS-Positionen zur Distanzmessung</string>
+    <string name="workout_live_motion_unavailable">Keine Live-Daten für Geschwindigkeit, Trittfrequenz oder Leistung</string>
     <string name="nav_workout_connect_device">Verbinde ein Gerät, bevor du ein Live-Training startest.</string>
 </resources>

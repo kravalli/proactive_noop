@@ -11,43 +11,47 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Slice 1 registry and shared sheet implemented on `codex/003-metric-explanations` | Slice 1 verification below. AC-01–AC-04 pending feature-wide verification. | 001 and 002 integrated. | Bind Today and Health to the registry and sheet in slice 2. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
-| [006 Trends](../specs/006-trends.md) | Android chart slice verified on `codex/006-trends` | Full JVM, both debug builds, two API 34 Compose tests and Linux localization passed. Feature acceptance pending. | 001/002 integrated. Explanation routing awaits 003. | Bind one About this metric action after 003 integrates and complete manual acceptance. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Planned | Pending | 001–003 and Swift/Android parity audit | Reconcile [WORKOUT_PARITY.md](WORKOUT_PARITY.md) with the current source and confirm tracker scope. |
+| [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 implemented on `codex/007-workout-tracker` from `main` at `22cdbea7` | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. | Feature 003 integration gates shared explanations. Import requires a representative fixture, and schema requires separate approval. | See [implementation plan](WORKOUT_IMPLEMENTATION_PLAN.md). Import and schema work remain pending. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
 
-## 006 Android chart slice on 2026-12-11
+## 007 slice 1 on 2026-12-11
 
-The linked worktree starts at integration base `22cdbea7`, which includes Features
-001 and 002. Feature 003's pending shared sheet is tracked in PR #6. In the first
-selector the wearer confirmed that empty periods stay selected and that the
-eventual explanation uses one labelled About this metric action.
+The working diff on `22cdbea7` keeps Workout history and the existing start,
+recording, pause, end and discard handlers. Live presentation distinguishes
+unavailable HR and external sensor readings, GPS off and insufficient fixes,
+and unavailable effort versus a calculated zero. The active snapshot format
+and score calculation are preserved. The GPS flag records whether capture
+started and carries no permission-denial reason.
 
-The chart slice connects five existing series to calendar bounds, segmented lines
-and date-positioned bars. The selected date, unit, value and available source
-are shown in text with previous/next actions. Recovery history and Training Load
-label their own date domains. Where a merged daily row cannot prove exact field
-attribution, the chart reports unavailable source. Demo and resolved Rest expose
-their known provenance. Feature-wide acceptance and independent review remain open.
+Independent reviewer `review007` checked the application working diff and
+verified the correction for unavailable and restored zero effort. Source-hygiene
+and diff checks passed. Both Android resource tasks passed with all nine catalogs.
+The aggregate Windows localization audit passed its Android checks and reported
+existing Apple extra-locale baseline path mismatches. Apple catalogs match the base.
 
-On Windows and JDK 17 the Full debug JVM run reported 6,756 cases, with zero
-failures or errors and six pre-existing fixture-dependent skips. The first
-attempt stopped before execution because the fresh worktree lacked the generated
-Room oracle. Re-running Full KSP with incremental processing disabled regenerated
-the schema and the verification retry passed. Full debug assembled.
-Both debug APKs assembled. The Linux localization audit passed against main, and
-all 17 new chart messages have matching placeholders in every shipped Android locale.
-Both connected tests passed on NOOP_Validation_API_34. They exercised sparse and
-empty periods, both chart styles and themes, previous/next point inspection, and
-compared the five displayed readouts with stored Demo rows, including both Effort scales.
-
-AC-01 and AC-02 have chart-slice evidence from calendar and connected tests.
-AC-03 has readout and seeded-value evidence. Explanation routing, spoken TalkBack,
-large-text walkthroughs and captures remain pending. AC-04 has selector and
-empty-period coverage. Secondary-route preservation still needs a walkthrough.
-Fresh Demo launch reached the first-launch declarations, which require the wearer.
-The seeded-value check used the connected test harness.
+- AC-01 and AC-02 passed for the retained tracker. All four `PrimaryNavigationTest` checks passed on
+  NOOP_Validation_API_34. Inspected unbonded history with visible Start,
+  Devices and Add, and opened and dismissed the manual Add dialog.
+  Dark theme, default text scale, empty history. Capture
+  `android/captures/007/api34-unbonded-history.png`. The wearer also confirmed bonded Start, existing history and manual Add.
+- AC-03 and AC-04 passed for the retained tracker. The final Full workout-focused JVM run passed
+  102 tests. The final Demo build compiled and launched. The incremental JVM
+  run initially lacked the generated Room schema snapshot directory. The rerun
+  supplied the checked-in Room fixture in the build output and skipped only the
+  snapshot copy task. The run did not include schema-oracle verification.
+  The wearer confirmed live availability states, end and discard confirmations,
+  one saved Strength summary and no history entry for the discarded Walking session.
+- AC-05 passed on a physical paired WHOOP, as reported by the wearer on
+  2026-12-11. The tested Full debug APK was `12.1.0-debug` (558),
+  application ID `com.noop.whoop.debug`, built from the slice 1 working diff on
+  `22cdbea7`. The wearer reported that all supplied checks passed, including
+  pause/resume, navigation and background return, HR loss and reconnection,
+  and GPS waiting and route readouts. Strap model, phone and Android version
+  were not supplied.
+- AC-06 through AC-09 pending their respective later slices.
 
 ## 001 validation
 
