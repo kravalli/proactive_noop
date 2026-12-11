@@ -8,7 +8,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 |---|---|---|---|---|
 | [001 Design foundation](../specs/001-design-foundation.md) | Accepted and integrated on `main` | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified and Demo approved. | Legacy Today visual issues are tracked in 004. | Use the integrated foundation for 002. |
 | [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
-| [003 Metric explanations](../specs/003-metric-explanations.md) | Planned | Pending | 001 and [metric catalog](METRIC_CATALOG.md) | Inventory displayed metrics and verify provenance and calculation references. |
+| [003 Metric explanations](../specs/003-metric-explanations.md) | Slice 1 registry and shared sheet implemented on `codex/003-metric-explanations` | Slice 1 verification below. AC-01–AC-04 pending feature-wide verification. | 001 and 002 integrated. | Bind Today and Health to the registry and sheet in slice 2. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
@@ -16,6 +16,45 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
+
+## 003 planning on 2026-12-11
+
+Audited Windows checkout `main` at `22cdbea7`, matching the local
+`origin/main` reference. PR #5 integrated the four-tab navigation from `e02bea52`.
+The pre-existing Feature 002 progress edits were preserved. The
+[Android metric audit](METRIC_EXPLANATIONS_AUDIT.md) identifies current entry
+points, value owners and unsupported attribution. The [spec](../specs/003-metric-explanations.md)
+records implementation slices and verification for each criterion.
+AC-01 through AC-04 and independent implementation review are pending.
+No application changes, builds, emulator checks, commits or pushes in this phase.
+
+### 003 slice 1 on 2026-12-11
+
+The Android UI registry defines stable IDs with Android resource-backed explanation
+copy and supports method evidence, source, period, units, baseline and availability
+independently. The shared modal provides a scrollable explanation, a 48 dp information
+action and input-focus restoration to the opening instance. English is the fallback
+resource set for this slice. Production screen bindings follow in slices 2 and 3.
+
+Independent reviewer `review003` examined the working diff on base `22cdbea7`.
+The 30-day steps ID now matches the audit, and the formatted reading and the unit or
+scale render independently. Production coverage, real-record integration and TalkBack
+focus remain feature-wide verification items.
+
+Source hygiene and whitespace checks passed. All 196 explanation resource IDs
+are unique and referenced. The Android i18n checks passed. The unmodified full
+i18n command on Windows reported Apple locale baseline mismatches because its
+catalog path keys used Windows separators. The complete audit passed with the
+catalog path keys normalized to POSIX separators in memory. This slice changes
+no Apple catalogs or audit code.
+
+On Windows with JDK 17, the three targeted JVM tests passed. The full Full debug
+JVM suite passed with 6,755 cases, including six existing skips and zero failures
+or errors. Full and Demo debug APKs and the Demo instrumentation APK assembled. The targeted
+`MetricExplanationSheetTest` passed on the API 34 validation emulator. It verified
+the 48 dp information target, imported/stale and missing wording, and keyboard
+focus restoration to each distinct opener after Close and system Back. The final
+focus implementation waits for Android window focus without a frame-clock call.
 
 ## 001 validation
 
