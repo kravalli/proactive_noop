@@ -2774,5 +2774,9 @@
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">«Сегодня» на ваш вкус, пульс для любого приложения и итальянский язык</string>
     <string name="nav_workout_tab">Тренировка</string>
     <string name="nav_hydration_enable_in_settings">Включите отслеживание воды в настройках, чтобы открыть журнал.</string>
+    <string name="workout_live_hr_unavailable">Пульс в реальном времени недоступен</string>
+    <string name="workout_live_gps_off">GPS для этой тренировки отключён</string>
+    <string name="workout_live_gps_waiting">Ожидание достаточного числа точек GPS для измерения расстояния</string>
+    <string name="workout_live_motion_unavailable">Нет текущих данных о скорости, каденсе или мощности</string>
     <string name="nav_workout_connect_device">Подключите устройство, чтобы начать запись тренировки.</string>
 </resources>
