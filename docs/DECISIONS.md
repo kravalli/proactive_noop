@@ -40,6 +40,18 @@ This log distinguishes explicit product direction from proposals that still need
 | U-09 | What dark-mode default applies to a first install, given existing saved preference behavior and current app default? | Design foundation rollout | Inspect current preference initialization; retain saved values and choose a first-install policy explicitly. |
 | U-10 | Which accessibility contrast targets and device/font-scale matrix are release gates in this project? | Design foundation QA | Agree validation matrix using existing tooling; no new dependencies required. |
 
+## Accepted Feature 002 navigation decisions
+
+| ID | Accepted decision | Product consequence |
+|---|---|---|
+| NAV-01 | Use a passive Health landing page and keep Health Monitor as an explicitly opened screen. | Selecting Health does not request realtime HR. The existing monitor still starts its live readout when opened. |
+| NAV-02 | Show an unavailable Start Workout action with a Devices path or explanation when unbonded. Keep manual Add. | Start remains discoverable offline while recording eligibility stays with the existing flow. |
+| NAV-03 | Use a fixed Today More action and direct profile access. Reselect Today to return to its root. | Four primary slots with predictable access to grouped destinations. A persistent More action on every screen would require additional shell chrome. |
+
+Accepted on 2026-12-10. Implementation is authorized once Feature 001 is accepted and
+integrated. NAV-02 specifies the unbonded interpretation of AC-02. NAV-03 defines what
+always-reachable More means for the initial four-tab shell.
+
 ## Change control
 
 Update this file when a decision changes. Include status, evidence, consequences, and affected specifications. Proposed or unresolved decisions must not be described in user-facing implementation as shipped or verified behavior. Product decisions do not authorize changes that violate the BLE safety, offline/privacy, parity, migration or dependency constraints in AGENTS.md.

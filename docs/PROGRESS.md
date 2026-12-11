@@ -6,8 +6,8 @@ Existing NOOP capabilities remain the baseline for each feature.
 
 | Feature | Implementation | Validation | Blockers or dependencies | Next step |
 |---|---|---|---|---|
-| [001 Design foundation](../specs/001-design-foundation.md) | In review. Original revision merged | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified. | The follow-up is uncommitted. | Integrate the reviewed follow-up before starting 002. |
-| [002 Navigation](../specs/002-navigation.md) | Planned | Pending | 001 and current route inventory. 008 gates Goals tab exposure. | Audit legacy entry points and map reachable destinations. |
+| [001 Design foundation](../specs/001-design-foundation.md) | In review. Original revision merged | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified. | Follow-up `f924b525` is on `origin/codex/001-design-accessibility` and awaits integration. | Integrate the reviewed follow-up before starting 002. |
+| [002 Navigation](../specs/002-navigation.md) | Planned, route audit and implementation plan complete | Source inventory checked on `4a36d557`. AC-01–AC-05 pending implementation. | 001 follow-up integration. API 34 is available for connected assertions. 008 gates Goals. | After the validated 001 follow-up is integrated, start `codex/002-navigation` from the integration base and verify the four-tab save/restore behavior. |
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Planned | Pending | 001 and [metric catalog](METRIC_CATALOG.md) | Inventory displayed metrics and verify provenance and calculation references. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
@@ -107,8 +107,26 @@ dependency was added. Inspected seeded, offline Demo captures under
 and `api34-dark-card70-font180.png` at 180%. The System mode captures are
 `api34-system-light.png` and `api34-system-dark.png` at 100%. No strap was used.
 
-The shared foundation passed local verification. The reviewed follow-up still
-needs integration before Feature 002 implementation.
+The shared foundation passed local verification. The reviewed follow-up was committed and pushed on
+`codex/001-design-accessibility` at `f924b525`. It awaits integration before
+Feature 002 implementation. Feature 002 commits and pushes require separate approval.
+
+## 002 planning audit
+
+On 2026-12-10, the working tree was clean before documentation edits.
+`feature/001-design-foundation` and its local origin-tracking ref pointed at `4a36d557`.
+At the initial audit, both local integration refs pointed at `e08bfedb`. A follow-up
+fetch confirmed that `origin/main` advanced to `6ccca050` via PR #2 and contains
+`4a36d557`. Local `main` was left in place. The follow-up accessibility changes
+require validation and integration before 002 begins.
+
+The [002 plan](../specs/002-navigation.md#2026-12-10-android-implementation-plan) maps the
+current graph, conditional entries and non-route surfaces to retained paths, and defines
+Back, restoration and AC-01–AC-05 verification. The audit and test design can proceed
+before 001 acceptance. The production shell and entry controls will use 001's accepted
+tokens and shared actions. Review the accepted integration diff before implementing so
+002 starts with the accepted foundation. The route audit changed only documentation.
+No 002 application work or acceptance tests have started.
 
 ## Updating this log
 
