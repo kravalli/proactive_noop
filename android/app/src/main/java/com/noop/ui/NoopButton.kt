@@ -41,7 +41,7 @@ import androidx.compose.foundation.clickable
 // from a crisp filled accent, honest surface fills, restrained spacing and a subtle press —
 // never neon, bloom or a halo. Labels are sentence-case and wrap as needed, with the
 // optional leading icon as one unit, and degrade gracefully under Reduce Motion (the press scale
-// drops; only the dim remains).
+// drops and a static outline remains).
 //
 // Primary and destructive action colors follow the active palette and appearance.
 // Text on filled actions uses a high-contrast palette surface or text color.
@@ -61,10 +61,8 @@ enum class NoopButtonKind {
 // MARK: - Shared geometry (single source of truth for button shape)
 
 private object NoopButtonMetrics {
-    /** Pressed scale (subtle 0.97). Reduce Motion collapses this to 1 (dim only). */
+    /** Pressed scale (subtle 0.97). Reduce Motion collapses this to 1. */
     const val pressedScale = 0.97f
-    /** Pressed dim — a slight opacity drop, applied in BOTH motion modes. */
-    const val pressedOpacity = 0.82f
     /** Disabled dim. */
     const val disabledOpacity = 0.4f
 }
@@ -129,18 +127,13 @@ fun NoopButton(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
 
-    // Reduce Motion: no scale, dim only. Otherwise subtle scale + dim. Pressed dim applies in both.
     val targetScale = if (pressed && !reduced) NoopButtonMetrics.pressedScale else 1f
     val scale by animateFloatAsState(
         targetValue = targetScale,
         animationSpec = if (reduced) tween(0) else NoopMotion.value(),
         label = uiString(R.string.l10n_noop_button_noopbutton_scale_1bee88be),
     )
-    val opacity = when {
-        !enabled -> NoopButtonMetrics.disabledOpacity
-        pressed -> NoopButtonMetrics.pressedOpacity
-        else -> 1f
-    }
+    val opacity = if (enabled) 1f else NoopButtonMetrics.disabledOpacity
 
     val shape = RoundedCornerShape(Metrics.actionRadius)
 
@@ -152,9 +145,11 @@ fun NoopButton(
         .clip(shape)
 
     if (appearance.fill != null) box = box.background(appearance.fill, shape)
-    val borderColor = if (focused) appearance.label else appearance.border
+    // The outline gives press feedback in Reduce Motion and keeps label and fill contrast intact.
+    val borderColor = if (focused || pressed) appearance.label else appearance.border
     if (borderColor != null) {
-        box = box.border(BorderStroke(if (focused) Metrics.space2 else Metrics.divider, borderColor), shape)
+        val borderWidth = if (focused && !pressed) Metrics.space2 else Metrics.divider
+        box = box.border(BorderStroke(borderWidth, borderColor), shape)
     }
 
     box = box
