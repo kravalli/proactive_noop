@@ -15,8 +15,11 @@ in [DECISIONS.md](DECISIONS.md). The existing appearance preference remains auth
 
 Use `DesignStateMessage` for inline content feedback. Provide a localized title that
 identifies the state, optional context and one optional action. Decorative color
-supports the title. Reading order is title, detail, then action. Keep ring and
-chart summaries textual and localized, with the displayed value, unit, time
+supports the title. Reading order is title, detail, then action. The component
+uses a polite live region for changes in data availability. Use it for discrete
+state changes. Shared buttons keep enabled label and fill colours opaque during
+a press and use an outline for feedback, including with Reduce Motion enabled.
+Keep ring and chart summaries textual and localized, with the displayed value, unit, time
 context and data state where applicable. Keep motion decorative and reuse the
 existing reduced-motion policy.
 
