@@ -328,8 +328,9 @@ fun TodayScreen(
     // Defaulted to fall back to Settings so the call site stays compiling; AppRoot binds it to the Devices route.
     onOpenDevices: () -> Unit = onOpenSettings,
     // The #627 journal-reminder card links straight to the journal (Insights). Defaulted to a no-op so
-    // the call site stays compiling; AppRoot binds it to nav.navigateTopLevel(Insights), same as Sleep.
+    // the call site stays compiling. AppRoot keeps the contextual return path.
     onOpenJournal: () -> Unit = {},
+    navigationActions: (@Composable () -> Unit)? = null,
 ) {
     val today by viewModel.today.collectAsStateWithLifecycle()
     val alert by viewModel.healthAlert.collectAsStateWithLifecycle()
@@ -1501,6 +1502,8 @@ fun TodayScreen(
             }
         }
         }
+
+        navigationActions?.let { actions -> item { actions() } }
 
         // A "workout in progress" indicator whenever a manual workout is active (iOS parity: the Today
         // ActiveWorkoutIndicator). A tap routes to Live and re-opens the in-exercise overlay. Gated purely on
