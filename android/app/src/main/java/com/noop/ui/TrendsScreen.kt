@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -120,16 +121,19 @@ fun TrendsScreen(vm: AppViewModel) {
     // cards reveal it the whole way down, exactly like Today and the metric-detail screens.
     val skyBehindCards = remember { NoopPrefs.skyBehindCards(trendsCtx) }
 
-    var range by remember { mutableStateOf(TrendsRange.Quarter) }
+    var range by rememberSaveable { mutableStateOf(TrendsRange.Quarter) }
 
     // #710 , browse previous weeks in the Week-in-review digest. 0 = the week containing today; each step
     // back is one Mon–Sun week earlier, clamped so it never runs past the earliest day we hold. The Trends
     // RANGE control above scopes the long charts; this only moves the weekly digest at the top.
-    var weekOffset by remember { mutableStateOf(0) }
+    var weekOffset by rememberSaveable { mutableStateOf(0) }
     // Re-clamp the offset whenever the loaded history changes (e.g. an import lands more weeks), so a
     // stored offset can never point past the new earliest week. Mirrors the iOS minWeekOffset clamp.
     val minWeekOffset = remember(days) { minWeekOffset(days) }
-    LaunchedEffect(minWeekOffset) { weekOffset = weekOffset.coerceIn(minWeekOffset, 0) }
+    val historyLoaded = fullHistory != null
+    LaunchedEffect(historyLoaded, minWeekOffset) {
+        if (historyLoaded) weekOffset = weekOffset.coerceIn(minWeekOffset, 0)
+    }
 
     // Resolve each metric's window ONCE per composition and reuse below , mirrors the macOS resolve(_:)
     // so caption / widened / points aren't recomputed per use. HOISTED above the lazy scaffold: these

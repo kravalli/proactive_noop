@@ -1,13 +1,13 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-10. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-11. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
 | Feature | Implementation | Validation | Blockers or dependencies | Next step |
 |---|---|---|---|---|
-| [001 Design foundation](../specs/001-design-foundation.md) | In review. Original revision merged | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified. | Follow-up `f924b525` is on `origin/codex/001-design-accessibility` and awaits integration. | Integrate the reviewed follow-up before starting 002. |
-| [002 Navigation](../specs/002-navigation.md) | Planned, route audit and implementation plan complete | Source inventory checked on `4a36d557`. AC-01–AC-05 pending implementation. | 001 follow-up integration. API 34 is available for connected assertions. 008 gates Goals. | After the validated 001 follow-up is integrated, start `codex/002-navigation` from the integration base and verify the four-tab save/restore behavior. |
+| [001 Design foundation](../specs/001-design-foundation.md) | Accepted and integrated on `main` | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified and Demo approved. | Legacy Today visual issues are tracked in 004. | Use the integrated foundation for 002. |
+| [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Planned | Pending | 001 and [metric catalog](METRIC_CATALOG.md) | Inventory displayed metrics and verify provenance and calculation references. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
@@ -108,8 +108,9 @@ and `api34-dark-card70-font180.png` at 180%. The System mode captures are
 `api34-system-light.png` and `api34-system-dark.png` at 100%. No strap was used.
 
 The shared foundation passed local verification. The reviewed follow-up was committed and pushed on
-`codex/001-design-accessibility` at `f924b525`. It awaits integration before
-Feature 002 implementation. Feature 002 commits and pushes require separate approval.
+`codex/001-design-accessibility` at `f924b525`. PR #3 integrated the follow-up, and the user confirmed the Demo. The working
+baseline for 002 is `d5ce778a` with `f924b525` in its ancestry. Feature 002 commits
+and pushes require separate approval.
 
 ## 002 planning audit
 
@@ -117,8 +118,7 @@ On 2026-12-10, the working tree was clean before documentation edits.
 `feature/001-design-foundation` and its local origin-tracking ref pointed at `4a36d557`.
 At the initial audit, both local integration refs pointed at `e08bfedb`. A follow-up
 fetch confirmed that `origin/main` advanced to `6ccca050` via PR #2 and contains
-`4a36d557`. Local `main` was left in place. The follow-up accessibility changes
-require validation and integration before 002 begins.
+`4a36d557`. Local `main` was left in place. The follow-up accessibility changes were validated and integrated before 002 began.
 
 The [002 plan](../specs/002-navigation.md#2026-12-10-android-implementation-plan) maps the
 current graph, conditional entries and non-route surfaces to retained paths, and defines
@@ -126,7 +126,101 @@ Back, restoration and AC-01–AC-05 verification. The audit and test design can 
 before 001 acceptance. The production shell and entry controls will use 001's accepted
 tokens and shared actions. Review the accepted integration diff before implementing so
 002 starts with the accepted foundation. The route audit changed only documentation.
-No 002 application work or acceptance tests have started.
+The implementation and verification are recorded below.
+
+## 002 implementation
+
+On 2026-12-11, confirmed `f924b525` is an ancestor of `origin/main` at
+`d5ce778a` and started `codex/002-navigation` in a separate checkout. The four
+primary tabs share the existing NavHost. The Health landing opens the existing
+monitor on demand. Today actions preserve Coach, Insights and More. Workout opens
+the existing history and Start section. Existing recording and connection
+owners remain activity-scoped.
+
+### 002 verification on the working diff
+
+| Criterion | Result | Evidence or remaining check |
+|---|---|---|
+| AC-01 Today is the default | Pass | Seeded Demo started on Today with Today selected. Terms and onboarding gates use the existing entry. |
+| AC-02 Workout history and Start | Pass | Seeded Workout opened history. An empty Full fixture showed unavailable Start and manual Add. On the paired phone, Start opened the sport picker and the wearer completed and saved one session. |
+| AC-03 Retained routes | Pass for navigation | Source audit matched all 39 enum entries to unique registrations. Walked all 26 grouped More destinations, Today contextual links, Settings calibration, Advanced export and Test Centre collector. Verified opt-in and consent entry points on API 34. |
+| AC-04 Goals gated | Pass | The shared bar model and seeded Demo have exactly Today, Health, Workout and Trends. |
+| AC-05 Back and restoration | Pass | Connected tests saved and restored independent branches and parameterized routes. In seeded Demo, switching Health → Trends → Health resumed Sleep. Back returned to Health and then to Today’s saved Insights route. Workout → Devices retained its tab through rotation and saved-task process death. Workout’s 30-day range survived a tab round trip. Back dismissed Add Workout. Workout search and Trends week survived restoration. A disabled restored Hydration route fell back to Health. The wearer confirmed the timer and WHOOP connection held through the physical navigation and lifecycle checks, and finishing produced one history entry. |
+
+Windows and JDK 17. `Tools/android/Build.ps1 -Flavor Demo -AfterBranchSwitch`
+completed. Demo and instrumentation APKs assembled, and all four
+`PrimaryNavigationTest` cases passed on the disposable Pixel 6 API 34 AVD.
+The focused Demo JVM run passed all 24 cases across the bottom bar, Coach
+preference, More routes and preferences, Steps links and active-workout
+persistence. A first cold launch during simultaneous builds and locale scans hit an Android
+bind timeout. A clean relaunch opened the app and allowed the manual checks.
+
+Inspected dark, 100% font-scale captures in the implementation checkout under
+`android/captures/002/`: `api34-today.png`, `api34-health.png` and
+`api34-workout-offline.png`. Verified the new string resources in all nine
+Android language catalogs. The aggregate Windows localization audit also
+reported existing Apple locale-baseline path mismatches. Apple resources are
+identical to the integration base.
+
+Independent reviewer `review001` inspected the working diff against
+`d5ce778a`. Fixed the findings on Workout range initialization, the Trends
+week clamp before history loads and selected tab contrast. Recheck found no
+blocking source issues and identified the device verification still needed.
+
+### Remaining 002 checks on 2026-12-11
+
+- Full JVM regression passed on JDK 17. Gradle reported 6,752 cases, zero
+  failures or errors, and the same six fixture-dependent skips recorded for 001.
+  Both Full and Demo debug APKs assembled successfully.
+- The Android-only localization comparison against `d5ce778a` found no new
+  hardcoded copy, focus-locale gaps, or formatting errors.
+- On the disposable API 34 emulator, all 26 grouped More destinations opened
+  and returned with Back. Rhythm presented its existing consent gate.
+  Settings → Steps estimate opened calibration. Settings → Advanced opened
+  Self-hosted push with export off. Test Centre opened the 5/MG Raw Data
+  Collector and Back returned to Test Centre. No capture or export ran.
+- Back dismissed the Add Workout modal. Workout retained its 30-day range
+  and a sport search across tab switches. The Today Start Workout shortcut
+  opened history with a Devices child previously saved on the Workout branch.
+  Today’s other quick actions opened the journal and Updates. Coach opened
+  with its provider setup gate. An offline dummy key also allowed the
+  nested Coach settings and Back path to be checked. The dummy key was removed.
+  Seeded Steps and HRV opened their metric trends, and the opt-in Coupled
+  card opened its contextual destination. The user confirmed the four-tab
+  Demo on the Pixel.
+- In a separate empty Full fixture on API 34, with Nearby Devices and
+  notification permissions denied, Today still opened first. A blank Steps
+  tile with a WHOOP 4.0 selected opened calibration. Workout showed empty
+  history, unavailable Start, and manual Add. Back from Workout root returned
+  to Today and Back from Today root returned to Android.
+- On API 34, the reserved bar retained four readable labels, one selected
+  state and 48 dp targets in Light at 180% font scale. Tab moved through
+  Today, Health, Workout and Trends in order. Enter selected Trends. Coach
+  was hidden when disabled. After saved-task process death, disabling the
+  restored Hydration route returned to Health and Trends retained its prior
+  week. Spoken TalkBack output was outside the headless check. Today’s legacy
+  light-header contrast remains tracked in 004.
+- Additional offline captures under `android/captures/002/` include
+  `api34-light-reserved-font180.png`, `api34-self-hosted-push.png`,
+  `api34-raw-data-collector.png`, `api34-updates.png`,
+  `api34-coach-settings.png` and `api34-full-empty-workout.png` on API 34.
+
+### Paired WHOOP acceptance on 2026-12-11
+
+Installed the checked Full debug APK (`12.1.0-debug`, application ID
+`com.noop.whoop.debug`) on a physical Samsung SM-S938B alongside the existing
+NOOP Staging installation. The wearer confirmed these results:
+
+- A bonded WHOOP enabled Start Workout. The existing sport picker opened,
+  and Back dismissed it with the connection intact and no workout started.
+- In one subsequent workout, the timer kept running and the WHOOP stayed
+  connected while switching tabs, using Back, rotating, backgrounding and
+  reopening the active workout from the navigation entry points.
+- Finishing produced exactly one history entry.
+
+This was a wearer-observed hardware walkthrough. No Bluetooth packet trace was
+collected. The acceptance decision uses this hardware result together with the
+JVM, build, connected and emulator evidence above.
 
 ## Updating this log
 

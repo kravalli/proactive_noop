@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,6 +12,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +41,6 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -73,6 +77,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,11 +96,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -111,7 +117,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -121,11 +126,7 @@ import com.noop.push.SelfHostedPushScreen
 
 // MARK: - Navigation model
 //
-// The macOS app's sidebar holds many sections; on Android (mirroring the iOS RootTabView) we surface
-// them through a unified floating "glass" bottom bar (Today · Trends · Sleep · More) for the everyday
-// screens, with a "More" sheet that lists the full grouped set — so every destination is one tap away
-// without a global hamburger/drawer. Destinations are grouped exactly as the sidebar groups them.
-// Routes whose screens belong to later waves point at a ComingSoon placeholder so the app compiles today.
+// Primary tabs and contextual destinations share one NavHost. More retains its grouped rows.
 
 /** A single drawer destination: stable route, display title (localized via [titleRes]), sidebar icon. */
 internal enum class Destination(
@@ -165,6 +166,7 @@ internal enum class Destination(
     Compare("compare", R.string.nav_compare, Icons.AutoMirrored.Filled.CompareArrows),
 
     // Group: Health
+    HealthHome("health_home", R.string.nav_health, Icons.Filled.MonitorHeart),
     Health("health", R.string.nav_health, Icons.Filled.MonitorHeart),
     Hydration("hydration", R.string.nav_hydration, Icons.Filled.WaterDrop),
     VitalSigns("vital_signs", R.string.nav_vital_signs, Icons.Filled.HealthAndSafety),
@@ -201,8 +203,7 @@ internal enum class Destination(
     TestCentre("test_centre", R.string.nav_test_centre, Icons.Filled.BugReport),
     GroundTruthCollector("ground_truth_collector", R.string.ground_truth_title, Icons.Filled.Sensors),
 
-    // The "More" tab: its own navigated page (mirroring the iOS More tab) that hosts the full
-    // grouped destination list. It is NOT itself in any [DrawerGroup] — it's the door to them.
+    // The grouped More page is opened from Today.
     More("more", R.string.nav_more, Icons.Filled.MoreHoriz);
 
     companion object {
@@ -229,15 +230,9 @@ internal data class DrawerGroup(
     val defaultExpanded: Boolean,
 )
 
-// Mirrors the iOS RootTabView `moreTab` grouping + order one-for-one. Today / Trends / Sleep / Coach
-// are NOT listed (they're bottom-bar tabs, exactly as on iOS). Android-only screens (Vital Signs, Wake
-// Window, Notifications, Devices) are slotted into the matching iOS group.
+// Keep the stored group keys and established More entry points.
 internal val drawerGroups: List<DrawerGroup> = listOf(
     DrawerGroup("Insights", R.string.more_group_insights, listOf(
-        // Coach is a bottom-bar tab now and is deliberately absent here, matching iOS: "K3: Coach
-        // promoted to a top-level tab — no longer listed under More." Leaving it would have put the
-        // same destination in two places at once, which is the duplication the note above says this
-        // list exists to avoid. (#2218)
         Destination.InsightsHub, Destination.Intelligence,
         Destination.Insights, Destination.Explore, Destination.Compare,
     ), defaultExpanded = true),
@@ -498,21 +493,30 @@ object BottomBarStyleStore {
     }
 }
 
-/**
- * App shell: a single [Scaffold] with a floating [GlassBottomBar] (Today · Trends · Sleep · Coach · More)
- * driving one [NavHost], mirroring the iOS RootTabView. There is NO global toolbar and no nav drawer
- * — every screen self-titles via [ScreenScaffold], and the "More" sheet (opened from the bar) reaches
- * every destination in [drawerGroups], so nothing is lost. A single [AppViewModel] is created here and
- * shared with every screen, so the BLE connection and cached metrics stay app-wide singletons.
- */
+/** One shell and navigation controller share the activity's AppViewModel. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(viewModel: AppViewModel = viewModel()) {
-    val nav = rememberNavController()
-
+    // The old layout saved branches under a different set of roots.
+    val nav = key("four-primary-tabs") { rememberNavController() }
+    var selectedRoute by rememberSaveable { mutableStateOf(Destination.Today.route) }
+    val selected = primaryTabs.firstOrNull { it.dest.route == selectedRoute }?.dest ?: Destination.Today
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val current = Destination.forRoute(currentRoute)
+
+    fun selectTab(destination: Destination) {
+        if (nav.currentDestination == null) return
+        val from = selectedRoute
+        if (destination.route == from) {
+            nav.popBackStack(from, inclusive = false)
+        } else {
+            nav.switchPrimaryTab(from, destination.route)
+            selectedRoute = destination.route
+        }
+    }
+
+    val atOtherRoot = selected != Destination.Today &&
+        currentRoute == selected.route && nav.previousBackStackEntry == null
     var showQuickActions by remember { mutableStateOf(false) }
     // The Updates inbox sheet (opened by the Today header bell). The store is a process singleton so
     // the Today cards and the import path post to the same inbox this sheet renders.
@@ -535,7 +539,6 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
     // startup, then stable.
     var barHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val barHeight = with(density) { barHeightPx.toDp() }
     // #1839: auto-hide. ONE NestedScrollConnection on the shell means every screen gets the behaviour with
     // no per-screen wiring — scrollable children dispatch their deltas up to it. onPreScroll only flips a
     // Boolean, and only on a movement past the threshold, so a fingertip tremor cannot flicker the bar.
@@ -574,19 +577,10 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
         Scaffold(
             containerColor = Palette.surfaceBase,
             bottomBar = {
-                // One unified "glass" bar: four evenly-spaced tabs — Today · Trends · Sleep · More
-                // (matches the iOS FloatingTabBar). The quick-action "+" lives in the Today header's
-                // top-right (balancing the avatar), so the bar is clean tabs only. "More" navigates to
-                // its own page (mirroring the iOS More tab) that reaches every grouped destination, so no
-                // destination is lost without the drawer.
-                // DEFAULT path: the shipped reserved slot, unchanged. Empty only when the overlay is
-                // on, where the bar is drawn below as a sibling and the slot must reserve nothing.
                 if (!BottomBarStyleStore.overlay) {
                     GlassBottomBar(
-                        current = current,
-                        onTabSelected = { dest ->
-                            if (dest.route != currentRoute) nav.navigateTopLevel(dest.route)
-                        },
+                        selected = selected,
+                        onTabSelected = ::selectTab,
                     )
                 }
             },
@@ -638,12 +632,19 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         onOpenUpdates = { showUpdatesInbox = true },
                         // The leading profile avatar opens Settings (where the photo is set/changed),
                         // mirroring iOS's avatar-leading Today header. The drawer hamburger is unchanged.
-                        onOpenSettings = { nav.navigateTopLevel(Destination.Settings.route) },
+                        onOpenSettings = { nav.navigate(Destination.Settings.route) },
                         // The opt-in Hydration card (only shown when Hydration tracking is on) pushes its
                         // detail. A normal push so the back-stack returns to Today.
+                        navigationActions = {
+                            TodayNavigationActions(
+                                coachEnabled = BottomBarStyleStore.coachEnabled,
+                                onCoach = { nav.navigate(Destination.Coach.route) },
+                                onInsights = { nav.navigate(Destination.Insights.route) },
+                                onMore = { nav.navigate(Destination.More.route) },
+                            )
+                        },
                         onOpenHydration = { nav.navigate(Destination.Hydration.route) },
-                        // #706/#684: the dashboard cards draw a tappable chevron; wire each to its detail,
-                        // matching iOS. Stress + the vitals are pushes; Sleep is a top-level tab switch.
+                        // Dashboard cards open details within the caller's tab.
                         onOpenStress = { nav.navigate(Destination.Stress.route) },
                         onOpenHealth = { nav.navigate(Destination.Health.route) },
                         // Every metric/vital card opens its OWN focused detail trend (vital_detail/<key>),
@@ -652,12 +653,12 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         // A blank, uncalibrated WHOOP 4.0 Steps tile opens the same calibration screen as
                         // Settings. A normal push returns Back to Today (#1515).
                         onOpenStepsCalibration = { nav.navigate(Destination.StepsCalibration.route) },
-                        onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) },
+                        onOpenSleep = { nav.navigate(Destination.Sleep.route) },
                         // Optional Coupled view card (task #43): a normal push so back returns to Today.
                         onOpenCoupled = { nav.navigate(Destination.CoupledView.route) },
                         // #1862: the Coach launcher hands off here. Without this the sheet's buttons
                         // would fall back to the parameter's no-op default and silently do nothing.
-                        onOpenCoach = { nav.navigateTopLevel(Destination.Coach.route) },
+                        onOpenCoach = { nav.navigate(Destination.Coach.route) },
                         // The "workout in progress" indicator: raise the one-shot the Live screen consumes to
                         // re-open the in-exercise overlay, then route to Live. One tap from Today (iOS parity).
                         onOpenActiveWorkout = {
@@ -666,22 +667,22 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         },
                         // The liquid header's strap battery ring taps through to Devices (iOS parity: the
                         // battery ring → router.openDevices()).
-                        onOpenDevices = { nav.navigateTopLevel(Destination.Devices.route) },
+                        onOpenDevices = { nav.navigate(Destination.Devices.route) },
                         // #627: the journal-reminder card opens the journal (hosted in Insights), same
                         // destination the Sleep screen's morning sheet uses.
-                        onOpenJournal = { nav.navigateTopLevel(Destination.Insights.route) },
+                        onOpenJournal = { nav.navigate(Destination.Insights.route) },
                     )
                 }
                 composable(Destination.Live.route) {
                     LiveScreen(
                         viewModel = viewModel,
-                        onManageDevices = { nav.navigateTopLevel(Destination.Devices.route) },
+                        onManageDevices = { nav.navigate(Destination.Devices.route) },
                     )
                 }
                 composable(Destination.Sleep.route) {
                     SleepScreen(
                         vm = viewModel,
-                        onOpenJournal = { nav.navigateTopLevel(Destination.Insights.route) },
+                        onOpenJournal = { nav.navigate(Destination.Insights.route) },
                         onOpenAlarms = { nav.navigate(Destination.SmartAlarm.route) },
                     )
                 }
@@ -689,16 +690,21 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     CoupledScreen(
                         vm = viewModel,
                         // Tapping Sleep in the coupled read opens the full Sleep screen (iOS parity).
-                        onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) },
+                        onOpenSleep = { nav.navigate(Destination.Sleep.route) },
                     )
                 }
                 composable(Destination.Intervals.route) { IntervalsScreen(viewModel) }
                 composable(Destination.Breathe.route) { BreatheScreen(viewModel) }
-                composable(Destination.Coach.route) {
-                    // A normal push, so Back returns to the conversation (#2243).
-                    CoachScreen(onOpenSettings = { nav.navigate(Destination.CoachSettings.route) })
+                composable(Destination.Coach.route) { entry ->
+                    if (BottomBarStyleStore.coachEnabled) {
+                        CoachScreen(onOpenSettings = { nav.navigate(Destination.CoachSettings.route) })
+                    } else {
+                        LaunchedEffect(entry) {
+                            if (nav.currentBackStackEntry == entry) nav.popBackStack()
+                        }
+                    }
                 }
-                composable(Destination.CoachSettings.route) {
+                composable(Destination.CoachSettings.route) { entry ->
                     // The SAME CoachViewModel the conversation is using, not a fresh one.
                     // `viewModel()` resolves against LocalViewModelStoreOwner, which under
                     // Navigation Compose is the NavBackStackEntry, so the default would hand this
@@ -708,35 +714,58 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     // storage and still leave the conversation sending on the old one until its
                     // entry was destroyed. Coach is always below this on the back stack: this
                     // destination is reachable only from the strip on that screen.
-                    val coachEntry = remember(it) { nav.getBackStackEntry(Destination.Coach.route) }
-                    CoachSettingsScreen(vm = viewModel(coachEntry))
+                    if (BottomBarStyleStore.coachEnabled) {
+                        val coachEntry = remember(entry) { nav.getBackStackEntry(Destination.Coach.route) }
+                        CoachSettingsScreen(vm = viewModel(coachEntry))
+                    } else {
+                        LaunchedEffect(entry) {
+                            if (nav.currentBackStackEntry == entry) {
+                                nav.popBackStack(Destination.Coach.route, inclusive = true)
+                            }
+                        }
+                    }
                 }
                 composable(Destination.Explore.route) { TrendsExploreScreen(viewModel) }
                 composable(Destination.Automations.route) { AutomationsScreen(viewModel) }
                 composable(Destination.SmartAlarm.route) { SmartAlarmScreen(viewModel) }
-                composable(Destination.Workouts.route) { WorkoutsScreen(viewModel) }
+                composable(Destination.Workouts.route) {
+                    WorkoutsScreen(viewModel, onOpenDevices = { nav.navigate(Destination.Devices.route) })
+                }
                 composable(Destination.Intelligence.route) { IntelligenceScreen(viewModel) }
 
-                // --- Placeholder routes (later waves fill these in) ---
                 composable(Destination.Stress.route) {
                     StressScreen(
                         vm = viewModel,
-                        onBreathe = { nav.navigateTopLevel(Destination.Breathe.route) },
+                        onBreathe = { nav.navigate(Destination.Breathe.route) },
                     )
                 }
                 composable(Destination.Trends.route) { TrendsScreen(viewModel) }
-                composable(Destination.Insights.route) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigateTopLevel(Destination.InsightsHub.route) }) }
+                composable(Destination.Insights.route) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigate(Destination.InsightsHub.route) }) }
                 composable(Destination.Compare.route) { CompareScreen(viewModel) }
+                composable(Destination.HealthHome.route) {
+                    HealthNavigationScreen(
+                        hydrationEnabled = NoopPrefs.hydrationTracking(context),
+                        onSelect = { nav.navigate(it.route) },
+                    )
+                }
                 composable(Destination.Health.route) {
                     HealthScreen(
                         vm = viewModel,
                         onVitalClick = { nav.navigate("vital_detail/$it") },
-                        onOpenLabBook = { nav.navigateTopLevel(Destination.LabBook.route) },
-                        onOpenFusedRecord = { nav.navigateTopLevel(Destination.FusedRecord.route) },
-                        onOpenSettings = { nav.navigateTopLevel(Destination.Settings.route) },
+                        onOpenLabBook = { nav.navigate(Destination.LabBook.route) },
+                        onOpenFusedRecord = { nav.navigate(Destination.FusedRecord.route) },
+                        onOpenSettings = { nav.navigate(Destination.Settings.route) },
                     )
                 }
-                composable(Destination.Hydration.route) { HydrationScreen(viewModel) }
+                composable(Destination.Hydration.route) { entry ->
+                    if (NoopPrefs.hydrationTracking(context)) {
+                        HydrationScreen(viewModel)
+                    } else {
+                        LaunchedEffect(entry) {
+                            if (nav.currentBackStackEntry == entry) nav.popBackStack()
+                        }
+                    }
+                }
                 composable(Destination.VitalSigns.route) {
                     VitalSignsScreen(
                         vm = viewModel,
@@ -744,10 +773,14 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     )
                 }
                 composable(Destination.VitalSignsDetail.route) { backStackEntry ->
-                    VitalDetailScreen(
-                        vm = viewModel,
-                        key = backStackEntry.arguments?.getString("key").orEmpty(),
-                    )
+                    val metricKey = backStackEntry.arguments?.getString("key")
+                    if (!metricKey.isNullOrBlank()) {
+                        VitalDetailScreen(vm = viewModel, key = metricKey)
+                    } else {
+                        LaunchedEffect(backStackEntry) {
+                            if (nav.currentBackStackEntry == backStackEntry) nav.popBackStack()
+                        }
+                    }
                 }
                 // --- v5 pillar screens (Wave 3 wiring) ---
                 composable(Destination.InsightsHub.route) { InsightsHubScreen(viewModel) }
@@ -760,7 +793,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 composable(Destination.Devices.route) {
                     DevicesScreen(
                         viewModel,
-                        onUseFileImport = { nav.navigateTopLevel(Destination.DataSources.route) },
+                        onUseFileImport = { nav.navigate(Destination.DataSources.route) },
                     )
                 }
                 composable(Destination.DataSources.route) { DataSourcesScreen(viewModel) }
@@ -805,6 +838,8 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 }
             }
         }
+
+        BackHandler(enabled = atOtherRoot) { selectTab(Destination.Today) }
 
         // Quick-actions sheet, opened by the raised gold centre FAB. Each row routes to an
         // existing destination — nothing new is built here, the FAB is just a faster door in.
@@ -858,11 +893,14 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                             selected = false,
                             onClick = {
                                 showQuickActions = false
-                                if (action.route != currentRoute) {
-                                    nav.navigateTopLevel(action.route)
+                                if (action.destination == Destination.Workouts) {
+                                    selectTab(action.destination)
+                                    nav.popBackStack(Destination.Workouts.route, inclusive = false)
+                                } else {
+                                    nav.navigate(action.destination.route)
                                 }
                             },
-                            icon = { Icon(action.icon, contentDescription = null) },
+                            icon = { Icon(action.destination.icon, contentDescription = null) },
                             label = { Text(stringResource(action.titleRes), style = NoopType.body) },
                             colors = NavigationDrawerItemDefaults.colors(
                                 unselectedContainerColor = Palette.surfaceRaised,
@@ -901,11 +939,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         if (key == UpdateStore.WHATS_NEW_DEEP_LINK) {
                             showWhatsNewFromInbox = true
                         } else {
-                            val route = when (key) {
-                                "trends" -> Destination.Trends.route
-                                else -> null
-                            }
-                            if (route != null && route != currentRoute) nav.navigateTopLevel(route)
+                            if (key == "trends") selectTab(Destination.Trends)
                         }
                     },
                     onRestore = { cardId ->
@@ -939,10 +973,8 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
         // Dropping it at the end of the animation removes both. Safe precisely because it is an overlay —
         // it reserves no space, so composing or not composing it never reflows content.
         if (BottomBarStyleStore.overlay && barPresent) GlassBottomBar(
-            current = current,
-            onTabSelected = { dest ->
-                if (dest.route != currentRoute) nav.navigateTopLevel(dest.route)
-            },
+            selected = selected,
+            onTabSelected = ::selectTab,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .graphicsLayer {
@@ -1094,57 +1126,22 @@ private fun MoreRow(dest: Destination, onClick: () -> Unit) {
 
 // MARK: - Glass bottom bar
 //
-// The signature bar, ported from iOS's FloatingTabBar: ONE rounded "glass" island holding four
-// evenly-spaced inline slots — Today · Trends · Sleep · More. The quick-action "+" now lives in the
-// Today header's top-right (it left the bar to balance the avatar), so the bar is clean tabs only.
-// The "glass" feel is a translucent raised surface with a low elevation and a subtle hairline border
-// — frosted, not a hard opaque slab and not a glow. Each nav slot is an icon over a small label;
-// active = gold accent, inactive = textSecondary. All routing is unchanged: the four tabs switch the
-// same destinations.
-
-/** A single bottom-bar nav slot: the destination it switches to, plus the bar-specific icon/label. */
+/** A bottom-bar tab with its own destination and display label. */
 internal data class BarTab(val dest: Destination, val icon: ImageVector, @StringRes val labelRes: Int)
 
-/** The nav slots in iOS order: Today · Trends · Sleep · Coach · More.
- *  More is special-cased (it opens the sheet rather than a route), so it is appended at the call site. */
-internal val barLeadingTabs = listOf(
+internal val primaryTabs = listOf(
     BarTab(Destination.Today, Icons.Outlined.GridView, R.string.nav_today),
-    // chart.line.uptrend.xyaxis on iOS — the rising-trend glyph, not a flat bar chart.
-    BarTab(Destination.Trends, Icons.AutoMirrored.Filled.TrendingUp, R.string.nav_trends),
+    BarTab(Destination.HealthHome, Destination.HealthHome.icon, R.string.nav_health),
+    BarTab(Destination.Workouts, Destination.Workouts.icon, R.string.nav_workout_tab),
+    BarTab(Destination.Trends, Destination.Trends.icon, R.string.nav_trends),
 )
-/**
- * The trailing tabs, as shipped. [barTrailingTabsFor] is what the bar actually draws: Coach is
- * conditional, so this list is the full set rather than the visible one.
- */
-internal val barTrailingTabs = listOf(
-    BarTab(Destination.Sleep, Icons.Filled.Bedtime, R.string.nav_sleep),
-    // #2218: Coach was promoted to a top-level tab on iOS and this side did not follow, so it sat in
-    // the More list while the comment above claimed the two bars matched. AutoAwesome is the sparkles
-    // glyph iOS uses, and the same one the More row already shows, so the entry a wearer has learned
-    // keeps its face when it moves up.
-    BarTab(Destination.Coach, Icons.Filled.AutoAwesome, R.string.nav_coach),
-)
-
-/**
- * The trailing tabs to draw for a given Coach setting.
- *
- * A function rather than a filter written inline at the bar so the Kotlin unit tests can assert the
- * two shapes directly, and so every surface that needs "which tabs are there" agrees by construction
- * instead of by two copies of the same predicate.
- */
-internal fun barTrailingTabsFor(coachEnabled: Boolean): List<BarTab> =
-    if (coachEnabled) barTrailingTabs else barTrailingTabs.filterNot { it.dest == Destination.Coach }
 
 @Composable
 private fun GlassBottomBar(
-    current: Destination,
+    selected: Destination,
     onTabSelected: (Destination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // One binding, used by BOTH the slots and the More-lit predicate below. #2218's note applies here
-    // twice over: a second copy of "which tabs exist" is what let Coach light two slots at once, and a
-    // conditional tab makes that failure available again to anyone who filters in one place only.
-    val visibleTrailing = barTrailingTabsFor(BottomBarStyleStore.coachEnabled)
     val barShape = RoundedCornerShape(50)
     Box(
         modifier = modifier
@@ -1176,6 +1173,7 @@ private fun GlassBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .selectableGroup()
                     // Scaling the PADDING and the slot contents grows the bar honestly - the touch
                     // targets grow with it, and `barHeight` is measured afterwards so screens keep
                     // clearing the bar at any size. A graphics scale would blur it and leave the hit
@@ -1184,39 +1182,15 @@ private fun GlassBottomBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                barLeadingTabs.forEach { tab ->
+                primaryTabs.forEach { tab ->
                     BarSlot(
                         icon = tab.icon,
                         label = stringResource(tab.labelRes),
-                        active = current == tab.dest,
+                        active = selected == tab.dest,
                         modifier = Modifier.weight(1f),
                         onClick = { onTabSelected(tab.dest) },
                     )
                 }
-                visibleTrailing.forEach { tab ->
-                    BarSlot(
-                        icon = tab.icon,
-                        label = stringResource(tab.labelRes),
-                        active = current == tab.dest,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onTabSelected(tab.dest) },
-                    )
-                }
-                BarSlot(
-                    icon = Icons.Filled.MoreHoriz,
-                    label = stringResource(R.string.nav_more),
-                    // Selected on the More page itself, and also kept lit whenever the current screen is
-                    // one reached THROUGH More (i.e. not one of the bar's own tabs) — so drilling into
-                    // any grouped destination still reads as "you're in More", never "nowhere".
-                    //
-                    // Derived from the bar's own lists rather than restated. Spelling the tabs out here
-                    // is what made adding Coach a two-part change: the slot alone would have lit Coach
-                    // AND More together, because this predicate had never heard of it. (#2218)
-                    active = barLeadingTabs.none { it.dest == current } &&
-                        visibleTrailing.none { it.dest == current },
-                    modifier = Modifier.weight(1f),
-                    onClick = { onTabSelected(Destination.More) },
-                )
             }
         }
     }
@@ -1233,18 +1207,24 @@ private fun BarSlot(
     onClick: () -> Unit,
 ) {
     val tint = if (active) Palette.accent else Palette.textSecondary
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(Metrics.actionRadius)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+            .sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
+            .clip(shape)
+            .then(if (focused) Modifier.border(Metrics.space2, Palette.textPrimary, shape) else Modifier)
+            .selectable(
+                selected = active,
+                role = Role.Tab,
+                interactionSource = interaction,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(vertical = 3.dp * BottomBarStyleStore.scale)
-            .semantics { contentDescription = label },
+            .padding(vertical = Metrics.space4 * BottomBarStyleStore.scale),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(Metrics.space4, Alignment.CenterVertically),
     ) {
         // Icon and label scale together with the padding above, so the slot grows as one piece rather
         // than a bigger box around the same small glyph.
@@ -1256,28 +1236,22 @@ private fun BarSlot(
                 fontSize = 10.sp * BottomBarStyleStore.scale,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             ),
-            color = tint,
-            // #2218: one line, always. A fifth slot takes about a fifth off every label's width, and the
-            // bar scale goes to 2x, so the longest of them can no longer be assumed to fit on a narrow
-            // phone. Wrapping would not break anything, since `barHeight` is measured afterwards and
-            // screens clear whatever it comes to, but a two-line nav bar at one size and a one-line bar
-            // at the next is the kind of thing nobody reports and everybody notices.
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            color = if (active) Palette.textPrimary else Palette.textSecondary,
+            textAlign = TextAlign.Center,
         )
     }
 }
 
 /** A centre-FAB quick action: a display title, an icon and the destination route it opens. */
-private data class QuickAction(@StringRes val titleRes: Int, val icon: ImageVector, val route: String)
+private data class QuickAction(@StringRes val titleRes: Int, val destination: Destination)
 
 /** The quick actions on the gold centre FAB, each routing to an existing destination. Live HR leads
  *  — it moved off the bottom bar (so the FAB no longer overlaps a tab) but stays one tap away here. */
 private val quickActions: List<QuickAction> = listOf(
-    QuickAction(R.string.action_live_hr, Destination.Live.icon, Destination.Live.route),
-    QuickAction(R.string.action_start_workout, Icons.Filled.FitnessCenter, Destination.Workouts.route),
-    QuickAction(R.string.action_log_journal, Icons.Filled.Edit, Destination.Insights.route),
-    QuickAction(R.string.action_breathe, Icons.Filled.Air, Destination.Breathe.route),
+    QuickAction(R.string.action_live_hr, Destination.Live),
+    QuickAction(R.string.action_start_workout, Destination.Workouts),
+    QuickAction(R.string.action_log_journal, Destination.Insights),
+    QuickAction(R.string.action_breathe, Destination.Breathe),
 )
 
 // MARK: - Navigation motion (README §Motion)
@@ -1331,10 +1305,13 @@ internal fun BrandMark(size: Dp = 22.dp) {
     }
 }
 
-/** Navigate to a top-level destination with single-top + state save/restore. */
-private fun NavHostController.navigateTopLevel(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+/** Save the entire outgoing branch under its root, including Today when it has details open. */
+internal fun NavHostController.switchPrimaryTab(from: String, to: String) {
+    navigate(to) {
+        popUpTo(from) {
+            inclusive = true
+            saveState = true
+        }
         launchSingleTop = true
         restoreState = true
     }

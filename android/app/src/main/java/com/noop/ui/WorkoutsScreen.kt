@@ -5,6 +5,7 @@ import com.noop.data.HrBucket
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.background
@@ -159,26 +160,26 @@ import kotlin.math.roundToInt
  * an empty window auto-widens to the next larger range, exactly like the macOS screen.
  */
 @Composable
-fun WorkoutsScreen(vm: AppViewModel) {
+fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
     // The ViewModel owns the loaded rows now (ALL sources incl. detected, dismissed-filtered) so a
     // mutation (add / edit / relabel / dismiss / delete) republishes the list and the screen updates.
     val allRows by vm.workouts.collectAsState()
     val lastHistorySyncAt by vm.lastHistorySyncAt.collectAsStateWithLifecycle()
     // Cached daily metrics — the Charge side of the post-log activity-cost note (#439).
     val recentDays by vm.recentDays.collectAsStateWithLifecycle()
-    var range by remember { mutableStateOf(WorkoutRange.All) }
+    var range by rememberSaveable { mutableStateOf(WorkoutRange.All) }
     // Pick the default range ONCE on first non-empty load; later mutations must not fight a range the
     // user chose. Mirrors macOS, which sets the default only in `.task` / first onAppear.
-    var didPickDefaultRange by remember { mutableStateOf(false) }
+    var didPickDefaultRange by rememberSaveable { mutableStateOf(false) }
 
     // The manual add/edit dialog target: Some(null) = add, Some(row) = edit, null = closed.
     var dialog by remember { mutableStateOf<DialogTarget?>(null) }
 
     // #64: filters beyond the time range — sport (null = all), source class (null = all), free-text
     // search over the displayed sport. The pure WorkoutFilter applies them AFTER the window cut.
-    var sportFilter by remember { mutableStateOf<String?>(null) }
-    var sourceFilter by remember { mutableStateOf<WorkoutSource?>(null) }
-    var searchText by remember { mutableStateOf("") }
+    var sportFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceFilter by rememberSaveable { mutableStateOf<WorkoutSource?>(null) }
+    var searchText by rememberSaveable { mutableStateOf("") }
     val filter = WorkoutFilter(sportFilter, sourceFilter, searchText)
 
     // #64: multi-select + merge. `selectionMode` toggles the leading checkmarks + the toolbar strip;
@@ -276,7 +277,7 @@ fun WorkoutsScreen(vm: AppViewModel) {
         // Start (or stop) a workout right here, not only on Live — mirrors the Live control (#115).
         // Start + Add sit side-by-side as an action row when a strap is bonded (EXP-018 parity).
         item {
-        WorkoutStartSection(vm, onAdd = { dialog = DialogTarget(null) })
+        WorkoutStartSection(vm, onAdd = { dialog = DialogTarget(null) }, onOpenDevices = onOpenDevices)
         }
 
         if (allRows.isEmpty()) {
@@ -298,7 +299,10 @@ fun WorkoutsScreen(vm: AppViewModel) {
                 rowCount = windowRows.size,
                 fellBack = fellBack,
                 filterActive = filter.isActive,
-                onSelect = { range = it },
+                onSelect = {
+                    didPickDefaultRange = true
+                    range = it
+                },
             )
             }
             item {

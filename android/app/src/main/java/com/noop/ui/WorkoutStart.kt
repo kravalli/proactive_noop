@@ -187,7 +187,7 @@ private fun StartSportRow(sp: Sport, isSelected: Boolean, onPick: () -> Unit) {
  * a live session needs the strap to stream) beside Add — or just Add when there's no strap.
  */
 @Composable
-fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
+fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit, onOpenDevices: () -> Unit) {
     val live by vm.live.collectAsStateWithLifecycle()
     val activeWorkout by vm.activeWorkout.collectAsStateWithLifecycle()
     var showSportPicker by remember { mutableStateOf(false) }
@@ -281,11 +281,25 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
             AddWorkoutButton(onAdd, Modifier.weight(1f))
         }
     } else {
-        // No strap to stream from: no live Start, but keep Add so a user with no imports can still log.
-        // PRIMARY here, unlike the pair above. There is no Start to be secondary to, and this is the
-        // only action the screen offers, so the secondary treatment would leave a wearer with no strap
-        // looking at the faintest control in the app as their sole way forward.
-        AddWorkoutButton(onAdd, Modifier.fillMaxWidth(), kind = NoopButtonKind.Primary)
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+            NoopButton(
+                text = stringResource(R.string.l10n_workout_start_start_workout_d0f3f2cd),
+                enabled = false,
+                fullWidth = true,
+                onClick = {},
+            )
+            Text(
+                stringResource(R.string.nav_workout_connect_device),
+                style = NoopType.body,
+                color = Palette.textSecondary,
+            )
+            NoopButton(
+                text = stringResource(R.string.nav_devices),
+                kind = NoopButtonKind.Secondary,
+                onClick = onOpenDevices,
+            )
+            AddWorkoutButton(onAdd, Modifier.fillMaxWidth(), kind = NoopButtonKind.Primary)
+        }
     }
 
     if (showSportPicker) {
