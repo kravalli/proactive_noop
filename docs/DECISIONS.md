@@ -23,7 +23,7 @@ This log distinguishes explicit product direction from proposals that still need
 | PA-01 | Treat the existing Android app as the implementation target and keep UI/data responsibilities in current Compose/Room layers. | Proposed | Matches verified project structure; confirm package ownership during implementation. |
 | PA-02 | Extend Palette/PaletteTokens, Metrics, Theme and shared Components rather than creating screen-local design tokens. | Proposed | Required by AGENTS.md design-system rules. |
 | PA-03 | Keep recommendation rules in a pure local component with explicit versioned inputs and outputs. | Proposed | Enables deterministic tests without network, UI or BLE. |
-| PA-04 | Persist goals only through additive Room migration; review the GRDB twin and backup whitelist if goal records cross shared storage/backup contracts. | Proposed | Follows repository migration/parity constraints. |
+| PA-04 | Persist goals with an additive Room migration and keep the shared storage and backup contracts under review. | Resolved in U-02 | The accepted Feature 008 decision below defines Android and Apple behavior. |
 | PA-05 | Integrate local notification policy with existing notification infrastructure, keeping smart alarm, wind-down and connection notifications separate. | Proposed | Limits regressions in established scheduling behavior. |
 
 ## Unresolved decisions
@@ -50,6 +50,15 @@ This log distinguishes explicit product direction from proposals that still need
 Accepted on 2026-12-10. Implementation is authorized once Feature 001 is accepted and
 integrated. NAV-02 specifies the unbonded interpretation of AC-02. NAV-03 defines what
 always-reachable More means for the initial four-tab shell.
+
+## Accepted Feature 008 decisions
+
+| ID | Decision |
+| --- | --- |
+| U-01 | Weekly saved-workout minimum with a user-entered target. Use deduplicated Workout history, the workout start timestamp and a Monday-based week in the goal's saved time zone. Target edits begin the next week. |
+| U-02 | Additive Android Room storage and Android .noopbak SQLite restore. The Apple GRDB schema and shared settings.json keys retain their existing contract. |
+
+Approved on 2026-12-11. The [goal spec](../specs/008-goal-tracking.md#approved-initial-contract) records the counting, coverage and history rules.
 
 ## Change control
 

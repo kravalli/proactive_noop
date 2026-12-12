@@ -6,9 +6,9 @@ import org.junit.Test
 
 class BottomBarTabsTest {
     @Test
-    fun primaryTabsMatchTheInitialReleaseOrder() {
+    fun goalsFollowTheFirstFourPrimaryTabs() {
         assertEquals(
-            listOf(Destination.Today, Destination.HealthHome, Destination.Workouts, Destination.Trends),
+            listOf(Destination.Today, Destination.HealthHome, Destination.Workouts, Destination.Trends, Destination.Goals),
             primaryTabs.map { it.dest },
         )
         assertTrue(primaryTabs.all { it.labelRes != 0 })

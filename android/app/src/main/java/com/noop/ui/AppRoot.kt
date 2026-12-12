@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Hexagon
 import androidx.compose.material.icons.filled.Home
@@ -152,6 +153,7 @@ internal enum class Destination(
 
     // Group: Activity
     Workouts("workouts", R.string.nav_workouts, Icons.Filled.FitnessCenter),
+    Goals("goals", R.string.nav_goals, Icons.Filled.Flag),
     Trends("trends", R.string.nav_trends, Icons.AutoMirrored.Filled.TrendingUp),
 
     // Group: Insight
@@ -237,7 +239,7 @@ internal val drawerGroups: List<DrawerGroup> = listOf(
         Destination.Insights, Destination.Explore, Destination.Compare,
     ), defaultExpanded = true),
     DrawerGroup("Body", R.string.more_group_body, listOf(
-        Destination.Live, Destination.Workouts, Destination.Health, Destination.VitalSigns,
+        Destination.Live, Destination.Workouts, Destination.Goals, Destination.Health, Destination.VitalSigns,
         Destination.LabBook, Destination.Stress, Destination.Breathe, Destination.Intervals,
         Destination.Rhythm,
     ), defaultExpanded = true),
@@ -728,6 +730,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 composable(Destination.Explore.route) { TrendsExploreScreen(viewModel) }
                 composable(Destination.Automations.route) { AutomationsScreen(viewModel) }
                 composable(Destination.SmartAlarm.route) { SmartAlarmScreen(viewModel) }
+                composable(Destination.Goals.route) { GoalsScreen(viewModel) }
                 composable(Destination.Workouts.route) {
                     WorkoutsScreen(viewModel, onOpenDevices = { nav.navigate(Destination.Devices.route) })
                 }
@@ -1134,6 +1137,7 @@ internal val primaryTabs = listOf(
     BarTab(Destination.HealthHome, Destination.HealthHome.icon, R.string.nav_health),
     BarTab(Destination.Workouts, Destination.Workouts.icon, R.string.nav_workout_tab),
     BarTab(Destination.Trends, Destination.Trends.icon, R.string.nav_trends),
+    BarTab(Destination.Goals, Destination.Goals.icon, R.string.nav_goals),
 )
 
 @Composable
