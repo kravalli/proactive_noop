@@ -1042,6 +1042,11 @@ interface WhoopDao : DeviceRegistryDao {
     )
     suspend fun sleepSessions(deviceId: String, from: Long, to: Long, limit: Int): List<SleepSession>
 
+    @Query(
+        "SELECT * FROM sleepSession WHERE deviceId = :deviceId AND startTs BETWEEN :from AND :to"
+    )
+    fun observeRecommendationSessions(deviceId: String, from: Long, to: Long): Flow<List<SleepSession>>
+
     /** Hand-edited sessions for a device (userEdited = 1), oldest first. Backs the H5 edit-merge (#509):
      *  the repository maps each to its LOCAL wake-day so [WhoopRepository.mergeDaily] lets the computed
      *  sleep fields win on those days over a re-imported night. */

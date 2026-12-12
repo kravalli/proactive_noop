@@ -61,9 +61,10 @@ class DailyTrendCardTest {
     @Test
     fun seededReadoutsMatchStoredDemoReadings() {
         val today = LocalDate.now()
-        val repo = WhoopRepository.from(InstrumentationRegistry.getInstrumentation().targetContext)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repo = WhoopRepository.from(context)
         val seed = runBlocking {
-            DemoSeeder.seedIfEmpty(repo)
+            DemoSeeder.seedIfEmpty(repo, context)
             val rows = repo.daysMerged("my-whoop")
             val rest = repo.resolvedSeries(
                 "sleep_performance", "my-whoop", today.minusDays(6).toString(), today.toString(),

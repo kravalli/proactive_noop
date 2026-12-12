@@ -1,6 +1,6 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-11. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-12. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
@@ -14,7 +14,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 implemented on `codex/007-workout-tracker` from `main` at `22cdbea7` | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. | Feature 003 integration gates shared explanations. Import requires a representative fixture, and schema requires separate approval. | See [implementation plan](WORKOUT_IMPLEMENTATION_PLAN.md). Import and schema work remain pending. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
-| [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
+| [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
 
 ## 007 slice 1 on 2026-12-11
@@ -257,6 +257,49 @@ NOOP Staging installation. The wearer confirmed these results:
 This was a wearer-observed hardware walkthrough. No Bluetooth packet trace was
 collected. The acceptance decision uses this hardware result together with the
 JVM, build, connected and emulator evidence above.
+
+## 009 implementation and verification
+
+Feature branch `codex/009-daily-recommendations` uses the independently verified
+integration head `c70b1adb`. The current Android Today region follows the health
+summaries and precedes the retained Coach and Insights shortcuts. Existing WHOOP
+records can qualify after a complete export is re-imported.
+
+Independent reviewer `review009` inspected the working diff on `c70b1adb` and
+rechecked the follow-ups. Changes addressed strict time and cycle identity,
+malformed readings, private evidence erasure and restore, and a lock spanning
+each evidence mutation. The final lock-order review reported no blocker.
+
+On Windows and JDK 17, the focused evaluator and WHOOP CSV importer tests
+passed. Regenerated the existing ignored Room schema export with
+`:app:kspFullDebugKotlin --rerun --no-build-cache` after the regression task
+reported a missing `roomSchemaOracle` directory. The final full JVM run reported
+6,769 cases, six skipped and zero failures or errors. Full and Demo debug APKs
+and the Demo instrumentation APK assembled.
+Source comment and diff checks passed. The Android localization comparison
+reported no new violations. The aggregate Windows audit also reported existing
+Apple path and locale-baseline mismatches.
+
+| Criterion | Result | Evidence or remaining check |
+|---|---|---|
+| AC-01 | Pass | Approved rules and evidence policy are in `specs/009-daily-recommendations.md` and PD-09. Exact join, date-only, duplicate, disagreement and nap cases passed in the full JVM run. |
+| AC-02 | Pass | Pure fixtures verified stable output across repeated and permuted inputs, source scoping, sleep-first ranking, invalid data and opposing signals. |
+| AC-03 | Pass | JVM cases suppressed missing, stale and conflicting evidence. API 34 connected tests displayed both evidence and limitation texts, exercised both detail callbacks, and checked insufficient and no-match rendering. |
+| AC-04 | Pass | Read-only analytics integration, no shared schema, backup-format, dependency or score changes. The final JVM suite passed and both debug flavors assembled. |
+| AC-05 | Blocked for standalone walkthrough | All four connected tests passed in airplane mode with Wi-Fi off, including snapshot round-trip and invalidation. The clean Demo launch wrote 31 synthetic nights offline. Persistent system and app ANRs blocked visual confirmation of seeded Demo and empty Full Today on retry. |
+
+The API 34 Pixel 6 emulator test used an ephemeral Android profile and test-only
+onboarding flags. Ran `DailyGuidanceCardTest` via ADB with airplane mode on and
+Wi-Fi disabled. The connected run covered the dark sleep card, light activity
+card, both detail callbacks, the insufficient/no-match states and persistence
+invalidation. During the standalone retry, the inspected capture
+`android/captures/009/api34-diagnostic-window.png` showed the system ANR dialog.
+The seeded and empty Today screens, their cold-relaunch and rollover behavior,
+and the standalone large-text and spoken TalkBack walkthrough remain pending.
+
+On 2026-12-12, installed Full Debug (12.1.0-debug) in place on the Samsung SM-S938B. Android retained the original install timestamp and resumed the updated activity. Recommendation eligibility after re-import was outside this launch check.
+
+On the Samsung, a missing snapshot initially hid the guidance region because the lifecycle observer cleared the insufficient result as soon as its empty branch returned. The observer now holds that result until cancellation. Rebuilt and updated Full Debug in place, then verified the German insufficient-data message on the current Heute screen above Coach and Einblicke.
 
 ## Updating this log
 
