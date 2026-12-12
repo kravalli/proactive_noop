@@ -2371,6 +2371,92 @@
       ],
       "indices": []
     },
+    "workoutGoal": {
+      "platform": "android_only",
+      "reason": "Feature 008 stores user-defined workout goals in the Android Room backup database. Apple GRDB and the shared settings whitelist retain their existing contract.",
+      "columns": [
+        {
+          "name": "id",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "createdAt",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "zoneId",
+          "affinity": "TEXT",
+          "notNull": true,
+          "default": null
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indices": []
+    },
+    "workoutGoalInterval": {
+      "platform": "android_only",
+      "reason": "Feature 008 stores user-defined workout goals in the Android Room backup database. Apple GRDB and the shared settings whitelist retain their existing contract.",
+      "columns": [
+        {
+          "name": "goalId",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "startedAt",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "endedAt",
+          "affinity": "INTEGER",
+          "notNull": false,
+          "default": null
+        }
+      ],
+      "primaryKey": [
+        "goalId",
+        "startedAt"
+      ],
+      "indices": []
+    },
+    "workoutGoalTarget": {
+      "platform": "android_only",
+      "reason": "Feature 008 stores user-defined workout goals in the Android Room backup database. Apple GRDB and the shared settings whitelist retain their existing contract.",
+      "columns": [
+        {
+          "name": "goalId",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "effectiveAt",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "minimum",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        }
+      ],
+      "primaryKey": [
+        "goalId",
+        "effectiveAt"
+      ],
+      "indices": []
+    },
     "workout": {
       "platform": "both",
       "columns": [

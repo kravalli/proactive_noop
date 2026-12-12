@@ -1139,6 +1139,27 @@ abstract class WhoopDatabase : RoomDatabase() {
                 "PRIMARY KEY(`deviceId`, `ts`, `sequence`))",
         )
 
+        internal val MIGRATION_42_43 = object : Migration(42, 43) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS workoutGoal (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, createdAt INTEGER NOT NULL, zoneId TEXT NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS workoutGoalTarget (" +
+                        "goalId INTEGER NOT NULL, effectiveAt INTEGER NOT NULL, minimum INTEGER NOT NULL, " +
+                        "PRIMARY KEY(goalId, effectiveAt), " +
+                        "FOREIGN KEY(goalId) REFERENCES workoutGoal(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS workoutGoalInterval (" +
+                        "goalId INTEGER NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER, " +
+                        "PRIMARY KEY(goalId, startedAt), " +
+                        "FOREIGN KEY(goalId) REFERENCES workoutGoal(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+            }
+        }
+
         internal val MIGRATION_41_42 = object : Migration(41, 42) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 for (stmt in ECG_WAVEFORM_MIGRATION_SQL) db.execSQL(stmt)

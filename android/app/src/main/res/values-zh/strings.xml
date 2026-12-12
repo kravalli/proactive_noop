@@ -101,6 +101,23 @@
     </plurals>
     <string name="trends_charge">充能</string>
     <string name="trends_effort">负荷</string>
+    <string name="trends_pick_metric">指标 · %1$s</string>
+    <string name="trends_period_days">%1$d 天</string>
+    <string name="trends_more_periods">更多时间范围</string>
+    <string name="trends_metric_unit">%1$s（%2$s）</string>
+    <string name="trends_date_bounds">%1$s 至 %2$s</string>
+    <string name="trends_loading_series">正在加载读数…</string>
+    <string name="trends_failed_series">无法加载读数。</string>
+    <string name="trends_empty_period">此时间范围内没有读数。</string>
+    <string name="trends_coverage">%1$d 天有读数 · %2$d 天无读数</string>
+    <string name="trends_demo_source">演示数据</string>
+    <string name="trends_unknown_source">来源不可用</string>
+    <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_previous_reading">上一条读数</string>
+    <string name="trends_next_reading">下一条读数</string>
+    <string name="trends_score_unit">/100</string>
+    <string name="trends_recovery_history_daily">恢复历史</string>
+    <string name="trends_training_load_units">每日负荷分数</string>
     <string name="trends_rest">恢复</string>
     <string name="trends_hrv_full">心率变异性 (HRV)</string>
     <string name="trends_resting_hr_full">静息心率 (RHR)</string>

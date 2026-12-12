@@ -14,6 +14,7 @@ This log distinguishes explicit product direction from proposals that still need
 | PD-06 | Retain mint accent and existing appearance customization. | Accepted | Reuse palette and saved appearance/chart/card/background preferences. |
 | PD-07 | Use consistent metric explanation bottom sheets. | Accepted | A shared explanation surface covers metrics where shown. |
 | PD-08 | Recommendations are deterministic, personalized and offline. | Accepted | Rules execute locally, are reproducible and explain their evidence. |
+| PD-09 | Feature 009 launches with a verified WHOOP import-backed sleep opportunity and personal-baseline activity check-in. | Accepted 2026-12-11 | Use the approved actions and limitation copy with sleep-first ranking. A private evidence snapshot is allowed. Existing records qualify after re-import when the source join is verified. See [Feature 009](../specs/009-daily-recommendations.md). |
 
 ## Proposed architecture decisions
 
@@ -22,7 +23,7 @@ This log distinguishes explicit product direction from proposals that still need
 | PA-01 | Treat the existing Android app as the implementation target and keep UI/data responsibilities in current Compose/Room layers. | Proposed | Matches verified project structure; confirm package ownership during implementation. |
 | PA-02 | Extend Palette/PaletteTokens, Metrics, Theme and shared Components rather than creating screen-local design tokens. | Proposed | Required by AGENTS.md design-system rules. |
 | PA-03 | Keep recommendation rules in a pure local component with explicit versioned inputs and outputs. | Proposed | Enables deterministic tests without network, UI or BLE. |
-| PA-04 | Persist goals only through additive Room migration; review the GRDB twin and backup whitelist if goal records cross shared storage/backup contracts. | Proposed | Follows repository migration/parity constraints. |
+| PA-04 | Persist goals with an additive Room migration and keep the shared storage and backup contracts under review. | Resolved in U-02 | The accepted Feature 008 decision below defines Android and Apple behavior. |
 | PA-05 | Integrate local notification policy with existing notification infrastructure, keeping smart alarm, wind-down and connection notifications separate. | Proposed | Limits regressions in established scheduling behavior. |
 
 ## Unresolved decisions
@@ -31,8 +32,6 @@ This log distinguishes explicit product direction from proposals that still need
 |---|---|---|---|
 | U-01 | Which metric types can be goal targets, and which units, periods, directionality and aggregation rules apply? | Goal model, progress and Goals tab | Product decision based on existing metric records and unambiguous user-defined semantics; do not infer clinical thresholds. |
 | U-02 | Should goals persist in Room only, appear in backups, or have a cross-platform GRDB representation? | Goal schema and migration | Inspect backup contract and establish cross-platform requirements before schema work. |
-| U-03 | What does “personalized” mean for each recommendation rule: which individual baseline/records, time window, freshness and minimum evidence? | Recommendation rules | Rule-by-rule source audit and product review; no population cutoffs without provenance. |
-| U-04 | Which exact actions may be recommended, and what rationale/limitations copy is approved? | Recommendation card and notification content | Product review grounded in existing app capabilities; recommendations must not trigger device actions automatically. |
 | U-05 | Which notification categories, quiet hours, default opt-in, deduplication identity and lock-screen privacy policy should apply? | Intelligent notifications | Product/privacy decision and Android OS behavior validation. |
 | U-06 | Which workout capabilities are fully verified on Android versus iOS, especially GPS, pause/resume, background operation and summary fields? | Workout scope and parity claims | Source audit plus device/strap validation recorded in WORKOUT_PARITY.md. |
 | U-07 | Which trend ranges are supported for each metric, and what is each series’ timestamp basis? | Trend controls and chart labels | Verify stored data/query semantics metric by metric. |
@@ -51,6 +50,15 @@ This log distinguishes explicit product direction from proposals that still need
 Accepted on 2026-12-10. Implementation is authorized once Feature 001 is accepted and
 integrated. NAV-02 specifies the unbonded interpretation of AC-02. NAV-03 defines what
 always-reachable More means for the initial four-tab shell.
+
+## Accepted Feature 008 decisions
+
+| ID | Decision |
+| --- | --- |
+| U-01 | Weekly saved-workout minimum with a user-entered target. Use deduplicated Workout history, the workout start timestamp and a Monday-based week in the goal's saved time zone. Target edits begin the next week. |
+| U-02 | Additive Android Room storage and Android .noopbak SQLite restore. The Apple GRDB schema and shared settings.json keys retain their existing contract. |
+
+Approved on 2026-12-11. The [goal spec](../specs/008-goal-tracking.md#approved-initial-contract) records the counting, coverage and history rules.
 
 ## Change control
 

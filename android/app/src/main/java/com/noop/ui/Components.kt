@@ -711,6 +711,7 @@ fun <T> SegmentedPillControl(
     // history builds. Defaulted so every existing call site is untouched.
     enabled: (T) -> Boolean = { true },
     accessibilityLabel: String? = null,
+    controlHeight: Dp = 36.dp,
 ) {
     val outerShape = RoundedCornerShape(50)
     val scrollsForLargeText = adaptsToAvailableWidth && LocalDensity.current.fontScale > 1f
@@ -726,7 +727,7 @@ fun <T> SegmentedPillControl(
             .then(if (accessibilityLabel != null) Modifier.semantics { contentDescription = accessibilityLabel } else Modifier)
             .then(if (scrollsForLargeText) Modifier.horizontalScroll(rangeScrollState) else Modifier)
             .then(if (usesEqualWidth) Modifier.fillMaxWidth() else Modifier)
-            .height(36.dp)
+            .height(controlHeight)
             .clip(outerShape)
             .background(Palette.surfaceInset)
             .border(1.dp, Palette.hairline, outerShape)

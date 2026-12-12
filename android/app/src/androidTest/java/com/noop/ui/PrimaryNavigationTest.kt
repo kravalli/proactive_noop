@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -84,7 +85,7 @@ class PrimaryNavigationTest {
     }
 
     @Test
-    fun healthKeepsHydrationOptInAndOpensTheLegacyMonitorExplicitly() {
+    fun healthKeepsHydrationOptInAndOpensBothVitalDestinations() {
         val hydrationEnabled = mutableStateOf(false)
         val opened = mutableListOf<Destination>()
         composeRule.setContent {
@@ -95,13 +96,21 @@ class PrimaryNavigationTest {
         composeRule.onNodeWithText("Settings").performClick()
         composeRule.onNodeWithText("Sleep").performClick()
         composeRule.onNodeWithText("Stress").performClick()
-        composeRule.onNodeWithText("Health Monitor").performClick()
+        composeRule.onNodeWithText("Vital Signs").performScrollTo().performClick()
+        composeRule.onNodeWithText("Health Monitor").performScrollTo().performClick()
         composeRule.runOnIdle { hydrationEnabled.value = true }
         composeRule.onNodeWithText("Settings").assertDoesNotExist()
-        composeRule.onNodeWithText("Hydration").performClick()
+        composeRule.onNodeWithText("Hydration").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(
-                listOf(Destination.Settings, Destination.Sleep, Destination.Stress, Destination.Health, Destination.Hydration),
+                listOf(
+                    Destination.Settings,
+                    Destination.Sleep,
+                    Destination.Stress,
+                    Destination.VitalSigns,
+                    Destination.Health,
+                    Destination.Hydration,
+                ),
                 opened,
             )
         }

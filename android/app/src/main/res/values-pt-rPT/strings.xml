@@ -104,6 +104,23 @@
     </plurals>
     <string name="trends_charge">Carga</string>
     <string name="trends_effort">Esforço</string>
+    <string name="trends_pick_metric">Métrica · %1$s</string>
+    <string name="trends_period_days">%1$d dias</string>
+    <string name="trends_more_periods">Mais períodos</string>
+    <string name="trends_metric_unit">%1$s (%2$s)</string>
+    <string name="trends_date_bounds">%1$s – %2$s</string>
+    <string name="trends_loading_series">A carregar leituras…</string>
+    <string name="trends_failed_series">Não foi possível carregar as leituras.</string>
+    <string name="trends_empty_period">Sem leituras neste período.</string>
+    <string name="trends_coverage">%1$d dias com leituras · %2$d dias sem leituras</string>
+    <string name="trends_demo_source">Dados de demonstração</string>
+    <string name="trends_unknown_source">Fonte indisponível</string>
+    <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_previous_reading">Leitura anterior</string>
+    <string name="trends_next_reading">Leitura seguinte</string>
+    <string name="trends_score_unit">/100</string>
+    <string name="trends_recovery_history_daily">Histórico de recuperação</string>
+    <string name="trends_training_load_units">Pontos de carga diária</string>
     <string name="trends_rest">Descanso</string>
     <string name="trends_hrv_full">Variabilidade da frequência cardíaca</string>
     <string name="trends_resting_hr_full">Frequência cardíaca em repouso</string>

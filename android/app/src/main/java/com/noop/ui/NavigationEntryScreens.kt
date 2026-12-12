@@ -46,6 +46,7 @@ internal fun HealthNavigationScreen(
                 onAction = { onSelect(Destination.Settings) },
             )
         }
+        HealthEntry(Destination.VitalSigns, onSelect)
         HealthEntry(Destination.Health, onSelect, R.string.l10n_health_screen_health_monitor_c4abc3fc)
     }
 }

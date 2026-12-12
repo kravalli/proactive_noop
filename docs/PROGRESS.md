@@ -1,6 +1,6 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-11. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-12. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
@@ -8,13 +8,13 @@ Existing NOOP capabilities remain the baseline for each feature.
 |---|---|---|---|---|
 | [001 Design foundation](../specs/001-design-foundation.md) | Accepted and integrated on `main` | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified and Demo approved. | Legacy Today visual issues are tracked in 004. | Use the integrated foundation for 002. |
 | [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
-| [003 Metric explanations](../specs/003-metric-explanations.md) | Planned | Pending | 001 and [metric catalog](METRIC_CATALOG.md) | Inventory displayed metrics and verify provenance and calculation references. |
+| [003 Metric explanations](../specs/003-metric-explanations.md) | Slice 1 registry and shared sheet implemented on `codex/003-metric-explanations` | Slice 1 verification below. AC-01–AC-04 pending feature-wide verification. | 001 and 002 integrated. | Bind Today and Health to the registry and sheet in slice 2. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 merged. Android import implemented and device-tested on `codex/007-workout-tracker`. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema needs separate approval. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). Strength plans remain pending. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
-| [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
+| [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
 
 ## 007 slice 1 on 2026-12-11
@@ -317,6 +317,49 @@ This was a wearer-observed hardware walkthrough. No Bluetooth packet trace was
 collected. The acceptance decision uses this hardware result together with the
 JVM, build, connected and emulator evidence above.
 
+## 009 implementation and verification
+
+Feature branch `codex/009-daily-recommendations` uses the independently verified
+integration head `c70b1adb`. The current Android Today region follows the health
+summaries and precedes the retained Coach and Insights shortcuts. Existing WHOOP
+records can qualify after a complete export is re-imported.
+
+Independent reviewer `review009` inspected the working diff on `c70b1adb` and
+rechecked the follow-ups. Changes addressed strict time and cycle identity,
+malformed readings, private evidence erasure and restore, and a lock spanning
+each evidence mutation. The final lock-order review reported no blocker.
+
+On Windows and JDK 17, the focused evaluator and WHOOP CSV importer tests
+passed. Regenerated the existing ignored Room schema export with
+`:app:kspFullDebugKotlin --rerun --no-build-cache` after the regression task
+reported a missing `roomSchemaOracle` directory. The final full JVM run reported
+6,769 cases, six skipped and zero failures or errors. Full and Demo debug APKs
+and the Demo instrumentation APK assembled.
+Source comment and diff checks passed. The Android localization comparison
+reported no new violations. The aggregate Windows audit also reported existing
+Apple path and locale-baseline mismatches.
+
+| Criterion | Result | Evidence or remaining check |
+|---|---|---|
+| AC-01 | Pass | Approved rules and evidence policy are in `specs/009-daily-recommendations.md` and PD-09. Exact join, date-only, duplicate, disagreement and nap cases passed in the full JVM run. |
+| AC-02 | Pass | Pure fixtures verified stable output across repeated and permuted inputs, source scoping, sleep-first ranking, invalid data and opposing signals. |
+| AC-03 | Pass | JVM cases suppressed missing, stale and conflicting evidence. API 34 connected tests displayed both evidence and limitation texts, exercised both detail callbacks, and checked insufficient and no-match rendering. |
+| AC-04 | Pass | Read-only analytics integration, no shared schema, backup-format, dependency or score changes. The final JVM suite passed and both debug flavors assembled. |
+| AC-05 | Blocked for standalone walkthrough | All four connected tests passed in airplane mode with Wi-Fi off, including snapshot round-trip and invalidation. The clean Demo launch wrote 31 synthetic nights offline. Persistent system and app ANRs blocked visual confirmation of seeded Demo and empty Full Today on retry. |
+
+The API 34 Pixel 6 emulator test used an ephemeral Android profile and test-only
+onboarding flags. Ran `DailyGuidanceCardTest` via ADB with airplane mode on and
+Wi-Fi disabled. The connected run covered the dark sleep card, light activity
+card, both detail callbacks, the insufficient/no-match states and persistence
+invalidation. During the standalone retry, the inspected capture
+`android/captures/009/api34-diagnostic-window.png` showed the system ANR dialog.
+The seeded and empty Today screens, their cold-relaunch and rollover behavior,
+and the standalone large-text and spoken TalkBack walkthrough remain pending.
+
+On 2026-12-12, installed Full Debug (12.1.0-debug) in place on the Samsung SM-S938B. Android retained the original install timestamp and resumed the updated activity. Recommendation eligibility after re-import was outside this launch check.
+
+On the Samsung, a missing snapshot initially hid the guidance region because the lifecycle observer cleared the insufficient result as soon as its empty branch returned. The observer now holds that result until cancellation. Rebuilt and updated Full Debug in place, then verified the German insufficient-data message on the current Heute screen above Coach and Einblicke.
+
 ## Updating this log
 
 Update the feature row as work advances. Use `Planned`, `In progress`, `In review`, `Blocked` or
@@ -325,3 +368,95 @@ criterion, record Pass, Fail, Pending, Blocked or N/A, with a reason or link to 
 the date, branch and tested revision or working diff, commands and results, relevant emulator/API
 or hardware, and independent review result. Record unresolved blockers and the next concrete
 action in the feature row.
+
+## 005 passive Android landing on 2026-12-11
+
+Implemented the initial navigation slice on `codex/005-health-overview` from
+`main` at `22cdbea7`. The Health landing uses the existing scrollable scaffold
+and opens Vital Signs through its existing destination. Health Monitor,
+Sleep, Stress and the Hydration opt-in were retained.
+
+On Windows with JDK 17, the Demo debug APK and its instrumentation APK built.
+All four `PrimaryNavigationTest` cases passed on the API 34 validation
+emulator, including callbacks for both vital destinations and the existing
+Hydration preference behavior. App and test APK installation targeted only
+that emulator. This covers the passive slice's launcher checks for AC-01 and
+AC-02. Full fixture and accessibility checks, AC-03
+and AC-04 remain open for feature acceptance. The approved treatment is a
+labeled text explanation action after Feature 003 integrates.
+
+### Seeded Demo real-route walkthrough
+
+On 2026-12-11, walked the installed Demo debug app on
+`NOOP_Validation_API_34` (1080 × 2400 pixels, English). The seed had
+historical sleep, stress and vital records and no current-day vital snapshot.
+
+- **AC-01, passive launcher paths:** Sleep and Stress opened their existing
+  screens. With Hydration off, Health linked to Settings. Turning on
+  Hydration tracking there and pressing system Back exposed the Hydration
+  launcher. It opened the existing empty daily log and Back returned to Health.
+- **AC-02, retained routes and Back:** Sleep, Stress, Vital Signs and Health
+  Monitor each returned to Health with system Back. Back from Health returned
+  to Today. Vital Signs initially reported missing data for Today. Yesterday
+  exposed the seeded readings. HRV opened its history, including a 76 ms
+  reading dated 10 December with Whoop attribution. Back returned to Vital
+  Signs and reset its date selection to Today. The existing screen stores the
+  selected day in composition-local state. The Feature 005 diff leaves that
+  detail behavior intact.
+- **Appearance:** Visually inspected the Health landing in dark and light at
+  100% and 180% Android font scale. With Hydration enabled, all five launchers
+  and the bottom navigation labels remained readable and free of clipping or
+  overlap on this display. At 180%, verified opening Health Monitor in light
+  and Vital Signs in dark, and Back to Health in both. The dark 100% capture
+  also records the Hydration-disabled Settings affordance.
+- Captures under `android/captures/005/` include `health-dark-100.png`,
+  `health-dark-100-hydration-enabled.png`, `health-light-100.png`,
+  `health-light-180.png` and `health-dark-180.png`. Restored the emulator's
+  original dark mode and 100% font scale. Hydration remains enabled in Demo.
+
+Summary values, their labeled text explanations, AC-03 and the full AC-04
+fixture matrix remain pending Feature 003 integration. This walkthrough made
+no application changes.
+
+### Passive slice regression gate
+
+On 2026-12-11, `Tools/android/Test.ps1 -Flavor Full` passed on Windows
+with JDK 17. Gradle reported 6,752 JVM cases, with six skipped and zero
+failures or errors. `Tools/android/Build.ps1 -Flavor Both` assembled
+Full and Demo debug APKs successfully.
+
+### Feature 008 weekly workout goals (2026-12-11)
+
+The isolated `codex/008-goal-tracking` checkout starts at `origin/main` revision `5a9af080`.
+Features 001, 002, 003, 005 and 006 are integrated. The initial workflow uses the existing
+Workout history, independent of Feature 007. The [approved goal contract](../specs/008-goal-tracking.md#approved-initial-contract)
+records the source rules, weekly periods, target history, tracking intervals and Android backup behavior.
+
+Room migration 42 → 43 adds the three goal tables. Its exported schema is pinned, and the paired
+schema oracles record the Android-only tables. Goals are available through More for verification.
+The primary navigation retained four tabs until AC-01–AC-04 passed. Goals now follows Trends in the primary bar.
+
+Independent reviewer `/root/review` examined the working diff against `5a9af080`. Review findings
+on live history refresh, its clock, the scrollable editor and the same-source overlap wording
+were resolved and rechecked. The reviewer also verified the final five-tab roster and contextual More route.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Seeded Demo Compose flow created, validated, edited, paused, resumed and deleted a goal. A separate forced process stop and fresh test launch reopened the saved target. |
+| AC-02 | Pass | API 34 captures show the user-defined minimum, saved-workout unit and week in the goal’s time zone. The light-theme run verified the text grew at 1.5× and completed the same controls. The metric explanation identifies Workout history and the counting rule. |
+| AC-03 | Pass | GoalProgressTest covered cross-source overlap, completed workout eligibility, partial and empty periods, met/missed outcomes, the exact Monday boundary and a Berlin daylight saving week. In offline seeded Demo a qualifying late Room write updated the open goal from no records to one. |
+| AC-04 | Pass | The Room 42→43 upgrade retained a seeded source workout, and the fresh schema matched the Room export and the Android/Apple oracle. GoalBackupTest exported and restored the Android .noopbak via the production methods on API 34. It compared the restored targets and intervals and the unchanged source row count. The shared settings codec contract passed. |
+| AC-05 | Pass | The four-tab shell and More route passed with the gate in force. After AC-01–AC-04 passed, the final Demo test selected Goals from the five-tab production bar and opened the goal screen at 1.5× text. BottomBarTabsTest pins the final order. |
+
+Demo validation used API 34 on `emulator-5556` in airplane mode with Wi-Fi off, with the original
+connectivity restored afterward. Visual evidence is in ignored `android/captures/008/` as
+`008-dark-empty.png`, `008-dark-progress.png`, `008-light-large-progress.png`, `008-restarted.png`, and `008-primary-tab.png`.
+The Linux localization check and detached-doc-comment check passed. The backup round trip runs on
+Android because Robolectric’s file-descriptor interceptor cannot close the Android URI stream
+on this JDK. The JVM persistence test covers transactions, DB reopen and goal deletion independently.
+
+On the final working diff, Windows and JDK 17 ran the full `Tools/android/Test.ps1` suite with
+6,765 cases, zero failures or errors, and six existing skips. `Tools/android/Build.ps1 -Flavor Both`
+assembled Full and Demo debug APKs. The final seeded Demo run passed the two Goals UI cases,
+four navigation cases and the Android backup round trip. Separate Demo instrumentation launches
+verified persistence across a forced process stop. No physical strap behavior changed.

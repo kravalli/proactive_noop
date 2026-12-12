@@ -15,7 +15,11 @@ import com.noop.data.WhoopRepository
 import com.noop.ui.NoopPrefs
 import com.noop.ui.AppLanguagePrefs
 import com.noop.push.SelfHostedPushScheduler
+import com.noop.data.RecommendationSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * Application entry point.
@@ -67,7 +71,20 @@ class NoopApplication : Application() {
     }
 
     /** Process-wide device registry over the same Room DB — the single source of the active device id. */
-    val deviceRegistry: DeviceRegistry by lazy { DeviceRegistry(WhoopDatabase.get(this)) }
+    val deviceRegistry: DeviceRegistry by lazy {
+        DeviceRegistry(WhoopDatabase.get(this)) { deviceId, erase ->
+            if (deviceId == WhoopRepository.WHOOP_SOURCE) {
+                RecommendationSnapshot.withMutation {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        RecommendationSnapshot.clear(this@NoopApplication)
+                    }
+                    erase()
+                }
+            } else {
+                erase()
+            }
+        }
+    }
 
     /**
      * Active device id, resolved once at startup from the registry and falling back to the legacy
