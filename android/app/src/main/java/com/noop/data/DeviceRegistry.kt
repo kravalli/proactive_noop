@@ -17,6 +17,7 @@ import androidx.room.withTransaction
 class DeviceRegistry(
     private val dao: DeviceRegistryDao,
     private val transactor: Transactor,
+    private val withRecordingErasure: suspend (String, suspend () -> Unit) -> Unit = { _, erase -> erase() },
 ) {
     /** A single-transaction boundary. Production wraps Room's `withTransaction`; tests pass through.
      *  Not a `fun interface` — a SAM method may not be generic — so implementors use the object form. */
@@ -25,11 +26,12 @@ class DeviceRegistry(
     }
 
     /** Production constructor: wraps the DAO + Room transaction over [db]. */
-    constructor(db: WhoopDatabase) : this(
+    constructor(db: WhoopDatabase, withRecordingErasure: suspend (String, suspend () -> Unit) -> Unit = { _, erase -> erase() }) : this(
         dao = db.whoopDao(),
         transactor = object : Transactor {
             override suspend fun <R> run(block: suspend () -> R): R = db.withTransaction { block() }
         },
+        withRecordingErasure = withRecordingErasure,
     )
 
     /** All paired devices, oldest first. */
@@ -202,7 +204,7 @@ class DeviceRegistry(
      * liveSession, dismissedWorkout, dismissedSleep. DeviceRegistryTest.deleteDeviceDataCallsEveryDaoDeleteMethod
      * guards completeness (fails if a delete*For DAO method isn't wired in here).
      */
-    suspend fun deleteDeviceData(id: String) {
+    suspend fun deleteDeviceData(id: String) = withRecordingErasure(id) {
         transactor.run {
             dao.deleteHrFor(id)
             dao.deleteRrFor(id)

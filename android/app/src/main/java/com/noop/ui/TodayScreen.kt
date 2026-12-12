@@ -169,6 +169,7 @@ import com.noop.analytics.DayCycleIntelligenceIntegration
 import com.noop.analytics.HydrationGoal
 import com.noop.analytics.HydrationStore
 import com.noop.analytics.ReadinessEngine
+import com.noop.analytics.recommendation.DailyRecommendations.Result as GuidanceResult
 import com.noop.analytics.ScoreConfidence
 import com.noop.analytics.SleepMark
 import com.noop.analytics.SleepMarkType
@@ -465,6 +466,7 @@ fun TodayScreen(
     val selectedDayKey = remember(selectedDay, today, selectedDayOffset) {
         if (selectedDayOffset == 0) today?.day ?: selectedDay.toString() else selectedDay.toString()
     }
+    val guidance = todayGuidance(viewModel, selectedDayOffset == 0, selectedDayKey)
     val historicalMetric = remember(days, selectedDayKey) { days.lastOrNull { it.day == selectedDayKey } }
     val displayMetric = remember(today, historicalMetric, selectedDayOffset) {
         if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric
@@ -1503,7 +1505,7 @@ fun TodayScreen(
         }
         }
 
-        navigationActions?.let { actions -> item { actions() } }
+
 
         // A "workout in progress" indicator whenever a manual workout is active (iOS parity: the Today
         // ActiveWorkoutIndicator). A tap routes to Live and re-opens the in-exercise overlay. Gated purely on
@@ -1944,6 +1946,16 @@ fun TodayScreen(
                 }
             }
         }
+        if (guidance != null && guidance != GuidanceResult.NoMatch) {
+            item(key = "daily-guidance") {
+                DailyGuidanceCard(
+                    result = guidance,
+                    onOpenSleep = onOpenSleep,
+                    onOpenReadiness = { showChargeBreakdown = true },
+                )
+            }
+        }
+        navigationActions?.let { actions -> item { actions() } }
         // Auto-detect workouts (MVP, opt-in, default OFF), a NON-DESTRUCTIVE "looks like a workout?"
         // card that suggests logging a detected sustained-elevated-HR bout. Renders nothing when the
         // toggle is off or there's nothing to suggest. Save → a manual "Workout" row; × → dismissed forever.

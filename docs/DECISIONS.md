@@ -14,6 +14,7 @@ This log distinguishes explicit product direction from proposals that still need
 | PD-06 | Retain mint accent and existing appearance customization. | Accepted | Reuse palette and saved appearance/chart/card/background preferences. |
 | PD-07 | Use consistent metric explanation bottom sheets. | Accepted | A shared explanation surface covers metrics where shown. |
 | PD-08 | Recommendations are deterministic, personalized and offline. | Accepted | Rules execute locally, are reproducible and explain their evidence. |
+| PD-09 | Feature 009 launches with a verified WHOOP import-backed sleep opportunity and personal-baseline activity check-in. | Accepted 2026-12-11 | Use the approved actions and limitation copy with sleep-first ranking. A private evidence snapshot is allowed. Existing records qualify after re-import when the source join is verified. See [Feature 009](../specs/009-daily-recommendations.md). |
 
 ## Proposed architecture decisions
 
@@ -29,8 +30,8 @@ This log distinguishes explicit product direction from proposals that still need
 
 | ID | Question | Blocks | Required evidence or decision owner |
 |---|---|---|---|
-| U-03 | What does “personalized” mean for each recommendation rule: which individual baseline/records, time window, freshness and minimum evidence? | Recommendation rules | Rule-by-rule source audit and product review; no population cutoffs without provenance. |
-| U-04 | Which exact actions may be recommended, and what rationale/limitations copy is approved? | Recommendation card and notification content | Product review grounded in existing app capabilities; recommendations must not trigger device actions automatically. |
+| U-01 | Which metric types can be goal targets, and which units, periods, directionality and aggregation rules apply? | Goal model, progress and Goals tab | Product decision based on existing metric records and unambiguous user-defined semantics; do not infer clinical thresholds. |
+| U-02 | Should goals persist in Room only, appear in backups, or have a cross-platform GRDB representation? | Goal schema and migration | Inspect backup contract and establish cross-platform requirements before schema work. |
 | U-05 | Which notification categories, quiet hours, default opt-in, deduplication identity and lock-screen privacy policy should apply? | Intelligent notifications | Product/privacy decision and Android OS behavior validation. |
 | U-06 | Which workout capabilities are fully verified on Android versus iOS, especially GPS, pause/resume, background operation and summary fields? | Workout scope and parity claims | Source audit plus device/strap validation recorded in WORKOUT_PARITY.md. |
 | U-07 | Which trend ranges are supported for each metric, and what is each series’ timestamp basis? | Trend controls and chart labels | Verify stored data/query semantics metric by metric. |
