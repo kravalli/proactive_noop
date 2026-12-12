@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 43,
-    "identityHash": "f4fea3c3e9c3aeef867e82731c84ade0",
+    "identityHash": "2dacc67cfffb3a875299488c937c28b0",
     "entities": [
       {
         "tableName": "device",
@@ -1985,7 +1985,7 @@
       },
       {
         "tableName": "liftSession",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `deviceId` TEXT NOT NULL, `startTs` INTEGER NOT NULL, `endTs` INTEGER, `sport` TEXT NOT NULL, `programId` TEXT, `programName` TEXT, `sessionRpe` REAL, `note` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `deviceId` TEXT NOT NULL, `startTs` INTEGER NOT NULL, `endTs` INTEGER, `sport` TEXT NOT NULL, `programId` TEXT, `programName` TEXT, `sessionRpe` REAL, `note` TEXT, `importKey` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -2040,6 +2040,13 @@
             "columnName": "note",
             "affinity": "TEXT",
             "notNull": false
+          },
+          {
+            "fieldPath": "importKey",
+            "columnName": "importKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
           }
         ],
         "primaryKey": {
@@ -2055,17 +2062,18 @@
             "columnNames": [
               "deviceId",
               "startTs",
-              "sport"
+              "sport",
+              "importKey"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `idx_liftSession_natural` ON `${TABLE_NAME}` (`deviceId`, `startTs`, `sport`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `idx_liftSession_natural` ON `${TABLE_NAME}` (`deviceId`, `startTs`, `sport`, `importKey`)"
           }
         ],
         "foreignKeys": []
       },
       {
         "tableName": "liftSet",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `deviceId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `ord` INTEGER NOT NULL, `exercise` TEXT NOT NULL, `primaryMuscle` TEXT, `secondaryMuscles` TEXT, `setIndex` INTEGER NOT NULL, `weightKg` REAL, `reps` INTEGER, `rpe` REAL, `isWarmup` INTEGER NOT NULL DEFAULT 0, `startTs` INTEGER, `endTs` INTEGER, `restSec` INTEGER, `note` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `deviceId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `ord` INTEGER NOT NULL, `exercise` TEXT NOT NULL, `primaryMuscle` TEXT, `secondaryMuscles` TEXT, `setIndex` INTEGER NOT NULL, `weightKg` REAL, `reps` INTEGER, `rpe` REAL, `isWarmup` INTEGER NOT NULL DEFAULT 0, `startTs` INTEGER, `endTs` INTEGER, `restSec` INTEGER, `note` TEXT, `importExerciseOrd` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -2163,6 +2171,12 @@
             "columnName": "note",
             "affinity": "TEXT",
             "notNull": false
+          },
+          {
+            "fieldPath": "importExerciseOrd",
+            "columnName": "importExerciseOrd",
+            "affinity": "INTEGER",
+            "notNull": false
           }
         ],
         "primaryKey": {
@@ -2196,19 +2210,31 @@
         "foreignKeys": []
       },
       {
-        "tableName": "workoutGoal",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `createdAt` INTEGER NOT NULL, `zoneId` TEXT NOT NULL)",
+        "tableName": "liftImportSession",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `source` TEXT NOT NULL, `title` TEXT NOT NULL, `localStart` TEXT NOT NULL, `zoneId` TEXT NOT NULL, `offsetSeconds` INTEGER NOT NULL, `sourceOrdinal` INTEGER NOT NULL, PRIMARY KEY(`sessionId`), FOREIGN KEY(`sessionId`) REFERENCES `liftSession`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localStart",
+            "columnName": "localStart",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -2216,36 +2242,16 @@
             "columnName": "zoneId",
             "affinity": "TEXT",
             "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [],
-        "foreignKeys": []
-      },
-      {
-        "tableName": "workoutGoalTarget",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`goalId` INTEGER NOT NULL, `effectiveAt` INTEGER NOT NULL, `minimum` INTEGER NOT NULL, PRIMARY KEY(`goalId`, `effectiveAt`), FOREIGN KEY(`goalId`) REFERENCES `workoutGoal`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
+          },
           {
-            "fieldPath": "goalId",
-            "columnName": "goalId",
+            "fieldPath": "offsetSeconds",
+            "columnName": "offsetSeconds",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "effectiveAt",
-            "columnName": "effectiveAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "minimum",
-            "columnName": "minimum",
+            "fieldPath": "sourceOrdinal",
+            "columnName": "sourceOrdinal",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -2253,18 +2259,17 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "goalId",
-            "effectiveAt"
+            "sessionId"
           ]
         },
         "indices": [],
         "foreignKeys": [
           {
-            "table": "workoutGoal",
+            "table": "liftSession",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "goalId"
+              "sessionId"
             ],
             "referencedColumns": [
               "id"
@@ -2273,43 +2278,93 @@
         ]
       },
       {
-        "tableName": "workoutGoalInterval",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`goalId` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, PRIMARY KEY(`goalId`, `startedAt`), FOREIGN KEY(`goalId`) REFERENCES `workoutGoal`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "liftImportExercise",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `ord` INTEGER NOT NULL, `heading` TEXT NOT NULL, `note` TEXT, PRIMARY KEY(`sessionId`, `ord`), FOREIGN KEY(`sessionId`) REFERENCES `liftSession`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "goalId",
-            "columnName": "goalId",
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ord",
+            "columnName": "ord",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "startedAt",
-            "columnName": "startedAt",
-            "affinity": "INTEGER",
+            "fieldPath": "heading",
+            "columnName": "heading",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "endedAt",
-            "columnName": "endedAt",
-            "affinity": "INTEGER",
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
             "notNull": false
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "goalId",
-            "startedAt"
+            "sessionId",
+            "ord"
           ]
         },
         "indices": [],
         "foreignKeys": [
           {
-            "table": "workoutGoal",
+            "table": "liftSession",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "goalId"
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "liftImportLoad",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`setId` TEXT NOT NULL, `valueText` TEXT NOT NULL, `unit` TEXT NOT NULL, PRIMARY KEY(`setId`), FOREIGN KEY(`setId`) REFERENCES `liftSet`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "setId",
+            "columnName": "setId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valueText",
+            "columnName": "valueText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unit",
+            "columnName": "unit",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "setId"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": [
+          {
+            "table": "liftSet",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "setId"
             ],
             "referencedColumns": [
               "id"
@@ -2321,7 +2376,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f4fea3c3e9c3aeef867e82731c84ade0')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2dacc67cfffb3a875299488c937c28b0')"
     ]
   }
 }

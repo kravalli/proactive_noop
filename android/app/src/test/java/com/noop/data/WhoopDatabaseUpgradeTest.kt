@@ -91,6 +91,74 @@ class WhoopDatabaseUpgradeTest {
         }
     }
 
+    @Test
+    fun liftImportMigrationKeepsNativeHistoryAndAllowsSameMinuteImports() {
+        val name = "noop-workout-import-upgrade.db"
+        helper.createDatabase(name, 42).use { db ->
+            db.execSQL(
+                "INSERT INTO liftSession (id, deviceId, startTs, sport) VALUES ('native', 'local', 60, 'Strength')"
+            )
+            db.execSQL(
+                """
+                INSERT INTO liftSet (id, deviceId, sessionId, ord, exercise, setIndex, reps)
+                VALUES ('native-set', 'local', 'native', 0, 'Press', 1, 8)
+                """.trimIndent()
+            )
+        }
+        helper.runMigrationsAndValidate(name, 43, true, WhoopDatabase.MIGRATION_42_43).use { db ->
+            db.setForeignKeyConstraintsEnabled(true)
+            db.query("SELECT importKey FROM liftSession").use {
+                check(it.moveToFirst())
+                assertEquals("", it.getString(0))
+            }
+            db.query("SELECT reps FROM liftSet").use {
+                check(it.moveToFirst())
+                assertEquals(8, it.getInt(0))
+            }
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO liftSession (id, deviceId, startTs, sport)
+                VALUES ('duplicate', 'local', 60, 'Strength')
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO liftSession (id, deviceId, startTs, sport, importKey) VALUES
+                    ('first', 'local', 60, 'Strength', 'first-key'),
+                    ('second', 'local', 60, 'Strength', 'second-key')
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO liftImportSession VALUES
+                    ('first', 'alpha_progression', 'Demo', '2025-02-03 8:05', 'Europe/Berlin', 3600, 0)
+                """.trimIndent()
+            )
+            db.execSQL(
+                "INSERT INTO liftImportExercise (sessionId, ord, heading) VALUES ('first', 0, 'Custom press')"
+            )
+            db.execSQL(
+                """
+                INSERT INTO liftSet (id, deviceId, sessionId, ord, exercise, setIndex, importExerciseOrd)
+                VALUES ('first-set', 'local', 'first', 0, 'Custom press', 1, 0)
+                """.trimIndent()
+            )
+            db.execSQL("INSERT INTO liftImportLoad (setId, valueText, unit) VALUES ('first-set', '+0', 'kg')")
+            db.query("SELECT COUNT(*) FROM liftSession").use {
+                check(it.moveToFirst())
+                assertEquals(3, it.getInt(0))
+            }
+            db.execSQL("DELETE FROM liftSet WHERE id = 'first-set'")
+            db.execSQL("DELETE FROM liftSession WHERE id = 'first'")
+            for (table in listOf("liftImportLoad", "liftImportExercise", "liftImportSession")) {
+                db.query("SELECT COUNT(*) FROM $table").use {
+                    check(it.moveToFirst())
+                    assertEquals(0, it.getInt(0))
+                }
+            }
+        }
+    }
+
     /** A version bump is not complete until its exact Room export is preserved for the next upgrade. */
     @Test
     fun currentGeneratedSchemaIsCommitted() {

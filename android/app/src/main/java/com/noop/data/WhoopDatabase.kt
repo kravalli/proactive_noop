@@ -59,9 +59,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiftProgramItemRow::class,
         LiftSessionRow::class,
         LiftSetEntity::class,
-        WorkoutGoal::class,
-        WorkoutGoalTarget::class,
-        WorkoutGoalInterval::class,
+        LiftImportSessionRow::class,
+        LiftImportExerciseRow::class,
+        LiftImportLoadRow::class,
     ],
     version = 43,
     // #775: ON so Room's KSP processor writes the generated schema (every table's exact `CREATE TABLE`,
@@ -75,7 +75,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 )
 abstract class WhoopDatabase : RoomDatabase() {
     abstract fun whoopDao(): WhoopDao
-    abstract fun workoutGoalDao(): WorkoutGoalDao
+    abstract fun liftWorkoutImportDao(): LiftWorkoutImportDao
 
     /** Read-only, schema-neutral snapshots for the opt-in self-hosted push worker. */
     fun pushDao(): PushDao = PushDao(this)
@@ -1163,6 +1163,53 @@ abstract class WhoopDatabase : RoomDatabase() {
         internal val MIGRATION_41_42 = object : Migration(41, 42) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 for (stmt in ECG_WAVEFORM_MIGRATION_SQL) db.execSQL(stmt)
+            }
+        }
+
+        internal val MIGRATION_42_43 = object : Migration(42, 43) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE liftSession ADD COLUMN importKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE liftSet ADD COLUMN importExerciseOrd INTEGER")
+                db.execSQL("DROP INDEX idx_liftSession_natural")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX idx_liftSession_natural ON liftSession (deviceId, startTs, sport, importKey)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE liftImportSession (
+                        sessionId TEXT NOT NULL PRIMARY KEY,
+                        source TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        localStart TEXT NOT NULL,
+                        zoneId TEXT NOT NULL,
+                        offsetSeconds INTEGER NOT NULL,
+                        sourceOrdinal INTEGER NOT NULL,
+                        FOREIGN KEY (sessionId) REFERENCES liftSession (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE liftImportExercise (
+                        sessionId TEXT NOT NULL,
+                        ord INTEGER NOT NULL,
+                        heading TEXT NOT NULL,
+                        note TEXT,
+                        PRIMARY KEY (sessionId, ord),
+                        FOREIGN KEY (sessionId) REFERENCES liftSession (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE liftImportLoad (
+                        setId TEXT NOT NULL PRIMARY KEY,
+                        valueText TEXT NOT NULL,
+                        unit TEXT NOT NULL,
+                        FOREIGN KEY (setId) REFERENCES liftSet (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
             }
         }
 

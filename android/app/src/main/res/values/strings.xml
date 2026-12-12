@@ -2913,15 +2913,31 @@
     <string name="workout_live_gps_waiting">Waiting for enough GPS fixes to measure distance</string>
     <string name="workout_live_motion_unavailable">No live speed, cadence or power readings</string>
     <string name="nav_workout_connect_device">Connect a device before starting a live workout.</string>
-    <string name="daily_guidance_title">Daily guidance</string>
-    <string name="daily_guidance_insufficient">Not enough recent data for daily guidance</string>
-    <string name="daily_guidance_sleep_action">Consider allowing more time for sleep tonight.</string>
-    <string name="daily_guidance_sleep_evidence">Sleep ending %1$s · %2$s asleep · %3$s estimated sleep need (WHOOP export)</string>
-    <string name="daily_guidance_sleep_limit">Both are estimates. One night can vary.</string>
-    <string name="daily_guidance_open_sleep">Open Sleep</string>
-    <string name="daily_guidance_activity_action">Check how you feel before choosing today’s workout intensity.</string>
-    <string name="daily_guidance_activity_evidence">Night ending %1$s (WHOOP export) · Personal reference from %2$s to %3$s\nHRV %4$s ms vs %5$s ms · Resting heart rate %6$s bpm vs %7$s bpm</string>
-    <string name="daily_guidance_activity_limit">Wearable readings can vary. Consider how you feel and what you have planned.</string>
-    <string name="daily_guidance_open_readiness">Open Charge breakdown</string>
-    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+    <string name="alpha_import_action">Import workout history</string>
+    <string name="alpha_import_history">Strength history</string>
+    <string name="alpha_import_zone_help">Choose the time zone used for these workouts. The export contains local times without a time zone.</string>
+    <string name="alpha_import_zone">Time zone</string>
+    <string name="alpha_import_zone_value">Time zone: %1$s</string>
+    <string name="alpha_import_preview">Import preview</string>
+    <string name="alpha_import_read_error">Could not read the Alpha Progression workout CSV.</string>
+    <string name="alpha_import_save_error">The import failed. History was left intact.</string>
+    <string name="alpha_import_add_count">Workouts to add: %1$d · Sets: %2$d</string>
+    <string name="alpha_import_skip_count">Already imported: %1$d · Unperformed sets: %2$d</string>
+    <string name="alpha_import_overlap">Record %1$d: possible overlap, skipped (%2$s)</string>
+    <string name="alpha_import_warning">Record %1$d: %2$s</string>
+    <string name="alpha_import_review_row">%1$s · Sets: %2$d</string>
+    <string name="alpha_import_saved">Workouts added: %1$d · Already imported: %2$d · Possible overlaps: %3$d</string>
+    <string name="alpha_import_bad_workout">Invalid workout header, date, or duration</string>
+    <string name="alpha_import_bad_time">Ambiguous or nonexistent time in this time zone</string>
+    <string name="alpha_import_bad_exercise">Unsupported exercise fields</string>
+    <string name="alpha_import_bad_columns">Unsupported set columns</string>
+    <string name="alpha_import_bad_set">Invalid or unsupported set</string>
+    <string name="alpha_import_bad_record">Unrecognized record</string>
+    <string name="alpha_import_empty_workout">No usable sets in this workout</string>
+    <string name="alpha_import_timestamp" translatable="false">%1$s · %2$s</string>
+    <string name="alpha_import_duration">Duration: %1$s</string>
+    <string name="alpha_import_set">Set %1$d · Reps: %2$d</string>
+    <string name="alpha_import_loaded_set">Set %1$d · Reps: %2$d · %3$s %4$s</string>
+    <string name="alpha_import_source" translatable="false">Alpha Progression</string>
+    <string name="alpha_import_history_error">Could not read the saved workout.</string>
 </resources>
