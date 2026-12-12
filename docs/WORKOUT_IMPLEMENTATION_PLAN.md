@@ -60,8 +60,7 @@ progress log with targeted edits. Bind statistics through the integrated
 
 Public examples describe semicolon-delimited workout blocks with a session
 title, local start and duration, numbered exercise headings and per-exercise
-set tables. A representative sanitized source export is still needed to fix the
-exact supported dialect and field mappings.
+set tables. The supplied German kilogram export has now been checked privately. The verified dialect and storage proposal are in the [Alpha Progression import contract](WORKOUT_ALPHA_IMPORT.md).
 [Vendor export guide](https://alphaprogression.com/en/blog/alpha-progression-guide)
 [Published technical example](https://alphaprogressiongarmin.utilpop.com/)
 
@@ -161,8 +160,7 @@ byte-identical expected values and reciprocal fixtures.
 | AC-08 | In offline Demo create Upper/Lower with Upper A and Lower A, reorder both levels, edit fixed reps and ranges, weight and rest, add custom and reused names, then relaunch. Rename and remove the plan after saving a session and check its history. |
 | AC-09 | Start a template, change route and restart mid-draft, record actuals different from targets, finish and relaunch. Assert one session with actual values, preserved targets and independent edits. Repeat with discard and assert no new entry. |
 
-Track all criteria as pending until validation, with exact CSV acceptance
-blocked on a verified fixture. Start with focused Windows JDK 17 tests via
+Track the import and plan acceptance criteria as pending until implementation and validation. The verified German dialect has a synthetic fixture. Start with focused Windows JDK 17 tests via
 `Tools/android/Test.ps1`, using `-AfterBranchSwitch` on first affected
 verification. Run connected Demo checks and capture the seeded states in
 `android/captures/007/`. Before merge run the full Android JVM suite, both debug

@@ -1153,6 +1153,39 @@ extension WhoopStore {
                 t.primaryKey(["deviceId", "ts", "sequence"])
             }
         }
+        migrator.registerMigration("v49-lift-workout-import") { db in
+            try db.execute(sql: """
+                ALTER TABLE liftSession ADD COLUMN importKey TEXT NOT NULL DEFAULT '';
+                ALTER TABLE liftSet ADD COLUMN importExerciseOrd INTEGER;
+                DROP INDEX idx_liftSession_natural;
+                CREATE UNIQUE INDEX idx_liftSession_natural
+                    ON liftSession (deviceId, startTs, sport, importKey);
+                CREATE TABLE liftImportSession (
+                    sessionId TEXT NOT NULL PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    localStart TEXT NOT NULL,
+                    zoneId TEXT NOT NULL,
+                    offsetSeconds INTEGER NOT NULL,
+                    sourceOrdinal INTEGER NOT NULL,
+                    FOREIGN KEY (sessionId) REFERENCES liftSession (id) ON DELETE CASCADE
+                );
+                CREATE TABLE liftImportExercise (
+                    sessionId TEXT NOT NULL,
+                    ord INTEGER NOT NULL,
+                    heading TEXT NOT NULL,
+                    note TEXT,
+                    PRIMARY KEY (sessionId, ord),
+                    FOREIGN KEY (sessionId) REFERENCES liftSession (id) ON DELETE CASCADE
+                );
+                CREATE TABLE liftImportLoad (
+                    setId TEXT NOT NULL PRIMARY KEY,
+                    valueText TEXT NOT NULL,
+                    unit TEXT NOT NULL,
+                    FOREIGN KEY (setId) REFERENCES liftSet (id) ON DELETE CASCADE
+                );
+                """)
+        }
         return migrator
     }
 }

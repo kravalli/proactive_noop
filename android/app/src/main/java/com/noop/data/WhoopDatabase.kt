@@ -59,8 +59,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiftProgramItemRow::class,
         LiftSessionRow::class,
         LiftSetEntity::class,
+        LiftImportSessionRow::class,
+        LiftImportExerciseRow::class,
+        LiftImportLoadRow::class,
     ],
-    version = 42,
+    version = 43,
     // #775: ON so Room's KSP processor writes the generated schema (every table's exact `CREATE TABLE`,
     // columns in declaration order with affinity/NOT NULL/default, PK and indices) as JSON. That export
     // is what lets a plain JVM test — no device, no Robolectric — read Android's REAL schema and compare
@@ -72,6 +75,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 )
 abstract class WhoopDatabase : RoomDatabase() {
     abstract fun whoopDao(): WhoopDao
+    abstract fun liftWorkoutImportDao(): LiftWorkoutImportDao
 
     /** Read-only, schema-neutral snapshots for the opt-in self-hosted push worker. */
     fun pushDao(): PushDao = PushDao(this)
@@ -80,7 +84,7 @@ abstract class WhoopDatabase : RoomDatabase() {
         const val DB_NAME = "noop_whoop.db"
         /** Room schema version — MUST equal the `@Database(version = …)` above. Surfaced in the backup
          *  manifest (#1410) so an export states its schema. Bump both together on a migration. */
-        const val SCHEMA_VERSION = 42
+        const val SCHEMA_VERSION = 43
 
         @Volatile
         private var instance: WhoopDatabase? = null
@@ -1141,6 +1145,53 @@ abstract class WhoopDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_42_43 = object : Migration(42, 43) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE liftSession ADD COLUMN importKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE liftSet ADD COLUMN importExerciseOrd INTEGER")
+                db.execSQL("DROP INDEX idx_liftSession_natural")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX idx_liftSession_natural ON liftSession (deviceId, startTs, sport, importKey)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE liftImportSession (
+                        sessionId TEXT NOT NULL PRIMARY KEY,
+                        source TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        localStart TEXT NOT NULL,
+                        zoneId TEXT NOT NULL,
+                        offsetSeconds INTEGER NOT NULL,
+                        sourceOrdinal INTEGER NOT NULL,
+                        FOREIGN KEY (sessionId) REFERENCES liftSession (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE liftImportExercise (
+                        sessionId TEXT NOT NULL,
+                        ord INTEGER NOT NULL,
+                        heading TEXT NOT NULL,
+                        note TEXT,
+                        PRIMARY KEY (sessionId, ord),
+                        FOREIGN KEY (sessionId) REFERENCES liftSession (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE liftImportLoad (
+                        setId TEXT NOT NULL PRIMARY KEY,
+                        valueText TEXT NOT NULL,
+                        unit TEXT NOT NULL,
+                        FOREIGN KEY (setId) REFERENCES liftSet (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         /**
          * Every migration the builder registers, as a VALUE rather than an argument list.
          *
@@ -1168,7 +1219,7 @@ abstract class WhoopDatabase : RoomDatabase() {
             MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
             MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-            MIGRATION_41_42,
+            MIGRATION_41_42, MIGRATION_42_43,
         )
 
         private fun build(appContext: Context): WhoopDatabase =

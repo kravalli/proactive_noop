@@ -12,7 +12,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 implemented on `codex/007-workout-tracker` from `main` at `22cdbea7` | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. | Feature 003 integration gates shared explanations. Import requires a representative fixture, and schema requires separate approval. | See [implementation plan](WORKOUT_IMPLEMENTATION_PLAN.md). Import and schema work remain pending. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 merged. Android import implemented and device-tested on `codex/007-workout-tracker`. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema needs separate approval. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). Strength plans remain pending. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
@@ -52,6 +52,65 @@ existing Apple extra-locale baseline path mismatches. Apple catalogs match the b
   and GPS waiting and route readouts. Strap model, phone and Android version
   were not supplied.
 - AC-06 through AC-09 pending their respective later slices.
+- On 2026-12-12, verified a representative German workout-history export privately and added a synthetic test fixture. The same-minute collisions are covered by the proposed import identity changes in [the import contract](WORKOUT_ALPHA_IMPORT.md).
+
+## 007 import schema on 2026-12-12
+
+The wearer approved the Alpha Progression import schema. The working diff adds
+Room 42→43 and GRDB v49 with source metadata and an import key for same-minute
+sessions. Native session upsert, carry-forward and muscle counts retain their
+existing scope. The shared schema oracle and generated Room 43 fixture cover
+the new shape. Independent reviewer `review007` checked the working diff on
+`6278e590`.
+
+Matching SQL ran against SQLite for legacy rows, duplicate starts,
+registry re-keying, metadata cascades and foreign-key integrity. All 23 focused
+Android JVM tests passed, including upgrade, schema oracle and registry tests.
+Swift XCTest execution remains pending on a host with Swift. The Android import
+uses a stable source owner and reserves deterministic session IDs across the
+database. Strength-plan storage remains pending its separate approval.
+
+## 007 Android import on 2026-12-12
+
+Workout now opens an offline Alpha Progression import preview and a separate
+Strength history. Preview and cancel leave the database intact. Confirmation
+rechecks import identities and saves the reviewed sessions, source metadata
+and sets in one Room transaction. The new UI is Android-specific. Apple keeps
+the matching schema and its native strength history behavior.
+
+Fifteen focused JVM tests passed on Windows with JDK 17. Coverage includes
+strict record boundaries, recorded set values, fixture timezone and identity,
+same-minute workouts, a read-only preview, concurrent confirmations, rollback,
+reopening history and database upgrade. KSP regenerated the Room schema before
+the final run. All nine Android locale catalogs have matching format arguments.
+The Full debug APK assembled. Reviewer `review007` checked the working diff on
+`6278e590` and verified the parser recovery and history error handling fixes.
+
+A local parser-only dry run of the representative export verified the German
+dialect and warnings for blocks with no usable sets. It made no database
+writes. Repository tests use the synthetic fixture.
+
+The API 34 emulator initially timed out during launch. Physical-phone
+verification on 2026-12-12 used the separate Demo debug package
+`com.noop.whoop.demo.debug` on Samsung SM-S938B with Android 17, German
+locale and Europe/Berlin selected. The tested application diff is the
+uncommitted Feature 007 work on base `6278e590`.
+
+- AC-06 passed on Android with the synthetic fixture. Confirmation saved
+  two distinct workouts at the same recorded minute with five sets. The
+  Alpha Progression source, start time, duration, custom exercise, reps,
+  decimal kilograms and signed loads were visible. Both workouts survived
+  stopping and relaunching Demo.
+- AC-07 passed on Android. Cancel left the history empty before the first
+  save. Reopening the same CSV after restart showed zero workouts to add
+  and two already imported. Import was disabled and the history still held
+  exactly two fixture workouts. A second synthetic CSV showed unsupported
+  column, invalid set and empty workout warnings. Cancelling preserved the
+  saved history. Transaction rollback and concurrent confirmation were
+  covered by the focused JVM tests.
+- The paired Full app was left alone. Capture
+  `android/captures/007/phone-alpha-repeat-preview.png` shows the
+  duplicate-only preview in the phone's dark theme.
 
 ## 001 validation
 

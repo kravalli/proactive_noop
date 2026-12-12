@@ -4,6 +4,46 @@ import GRDB
 
 final class LiftLogStoreTests: XCTestCase {
 
+    func testImportMigrationKeepsNativeHistoryAndAllowsSameMinuteImports() throws {
+        let queue = try DatabaseQueue()
+        let migrator = WhoopStore.makeMigrator()
+        try migrator.migrate(queue, upTo: "v48-ecg-waveform")
+        try queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO liftSession (id, deviceId, startTs, sport)
+                VALUES ('native', 'local', 60, 'Strength');
+                INSERT INTO liftSet (id, deviceId, sessionId, ord, exercise, setIndex, reps)
+                VALUES ('native-set', 'local', 'native', 0, 'Press', 1, 8);
+                """)
+        }
+        try migrator.migrate(queue)
+        try queue.write { db in
+            XCTAssertEqual(try String.fetchOne(db, sql: "SELECT importKey FROM liftSession"), "")
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT reps FROM liftSet"), 8)
+            try db.execute(sql: """
+                INSERT OR IGNORE INTO liftSession (id, deviceId, startTs, sport)
+                VALUES ('duplicate', 'local', 60, 'Strength');
+                INSERT INTO liftSession (id, deviceId, startTs, sport, importKey) VALUES
+                    ('first', 'local', 60, 'Strength', 'first-key'),
+                    ('second', 'local', 60, 'Strength', 'second-key');
+                INSERT INTO liftImportSession VALUES
+                    ('first', 'alpha_progression', 'Demo', '2025-02-03 8:05', 'Europe/Berlin', 3600, 0);
+                INSERT INTO liftImportExercise (sessionId, ord, heading)
+                VALUES ('first', 0, 'Custom press');
+                INSERT INTO liftSet (id, deviceId, sessionId, ord, exercise, setIndex, importExerciseOrd)
+                VALUES ('first-set', 'local', 'first', 0, 'Custom press', 1, 0);
+                INSERT INTO liftImportLoad (setId, valueText, unit)
+                VALUES ('first-set', '+0', 'kg');
+                """)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM liftSession"), 3)
+            try db.execute(sql: "DELETE FROM liftSet WHERE id = 'first-set'")
+            try db.execute(sql: "DELETE FROM liftSession WHERE id = 'first'")
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM liftImportLoad"), 0)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM liftImportExercise"), 0)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM liftImportSession"), 0)
+        }
+    }
+
     // MARK: - v46 migration (additive: five new tables + indexes, nothing dropped)
 
     func testV46CreatesLiftLogTables() async throws {

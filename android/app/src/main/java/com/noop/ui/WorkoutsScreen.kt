@@ -279,6 +279,9 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
         item {
         WorkoutStartSection(vm, onAdd = { dialog = DialogTarget(null) }, onOpenDevices = onOpenDevices)
         }
+        item {
+            AlphaWorkoutImport()
+        }
 
         if (allRows.isEmpty()) {
             item {
