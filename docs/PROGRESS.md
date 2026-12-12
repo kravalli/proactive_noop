@@ -11,9 +11,9 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Slice 1 registry and shared sheet implemented on `codex/003-metric-explanations` | Slice 1 verification below. AC-01–AC-04 pending feature-wide verification. | 001 and 002 integrated. | Bind Today and Health to the registry and sheet in slice 2. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
-| [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 implemented on `codex/007-workout-tracker` from `main` at `22cdbea7` | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. | Feature 003 integration gates shared explanations. Import requires a representative fixture, and schema requires separate approval. | See [implementation plan](WORKOUT_IMPLEMENTATION_PLAN.md). Import and schema work remain pending. |
-| [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
+| [006 Trends](../specs/006-trends.md) | Android chart slice verified on `codex/006-trends` | Full JVM, both debug builds, two API 34 Compose tests and Linux localization passed. Feature acceptance pending. | 001/002 integrated. Explanation routing awaits 003. | Bind one About this metric action after 003 integrates and complete manual acceptance. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Planned | Pending | 001–003 and Swift/Android parity audit | Reconcile [WORKOUT_PARITY.md](WORKOUT_PARITY.md) with the current source and confirm tracker scope. |
+| [008 Goal tracking](../specs/008-goal-tracking.md) | Accepted on the `codex/008-goal-tracking` working diff | AC-01–AC-05 passed | U-01 and U-02 approved. Goals is available from the primary bar and More. | Integration pending. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Planned | Pending | 001, 003, 004 and available metric data from 005/006 | Define the versioned rules, eligibility and rationale. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
 
@@ -322,3 +322,39 @@ On 2026-12-11, `Tools/android/Test.ps1 -Flavor Full` passed on Windows
 with JDK 17. Gradle reported 6,752 JVM cases, with six skipped and zero
 failures or errors. `Tools/android/Build.ps1 -Flavor Both` assembled
 Full and Demo debug APKs successfully.
+
+### Feature 008 weekly workout goals (2026-12-11)
+
+The isolated `codex/008-goal-tracking` checkout starts at `origin/main` revision `5a9af080`.
+Features 001, 002, 003, 005 and 006 are integrated. The initial workflow uses the existing
+Workout history, independent of Feature 007. The [approved goal contract](../specs/008-goal-tracking.md#approved-initial-contract)
+records the source rules, weekly periods, target history, tracking intervals and Android backup behavior.
+
+Room migration 42 → 43 adds the three goal tables. Its exported schema is pinned, and the paired
+schema oracles record the Android-only tables. Goals are available through More for verification.
+The primary navigation retained four tabs until AC-01–AC-04 passed. Goals now follows Trends in the primary bar.
+
+Independent reviewer `/root/review` examined the working diff against `5a9af080`. Review findings
+on live history refresh, its clock, the scrollable editor and the same-source overlap wording
+were resolved and rechecked. The reviewer also verified the final five-tab roster and contextual More route.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Seeded Demo Compose flow created, validated, edited, paused, resumed and deleted a goal. A separate forced process stop and fresh test launch reopened the saved target. |
+| AC-02 | Pass | API 34 captures show the user-defined minimum, saved-workout unit and week in the goal’s time zone. The light-theme run verified the text grew at 1.5× and completed the same controls. The metric explanation identifies Workout history and the counting rule. |
+| AC-03 | Pass | GoalProgressTest covered cross-source overlap, completed workout eligibility, partial and empty periods, met/missed outcomes, the exact Monday boundary and a Berlin daylight saving week. In offline seeded Demo a qualifying late Room write updated the open goal from no records to one. |
+| AC-04 | Pass | The Room 42→43 upgrade retained a seeded source workout, and the fresh schema matched the Room export and the Android/Apple oracle. GoalBackupTest exported and restored the Android .noopbak via the production methods on API 34. It compared the restored targets and intervals and the unchanged source row count. The shared settings codec contract passed. |
+| AC-05 | Pass | The four-tab shell and More route passed with the gate in force. After AC-01–AC-04 passed, the final Demo test selected Goals from the five-tab production bar and opened the goal screen at 1.5× text. BottomBarTabsTest pins the final order. |
+
+Demo validation used API 34 on `emulator-5556` in airplane mode with Wi-Fi off, with the original
+connectivity restored afterward. Visual evidence is in ignored `android/captures/008/` as
+`008-dark-empty.png`, `008-dark-progress.png`, `008-light-large-progress.png`, `008-restarted.png`, and `008-primary-tab.png`.
+The Linux localization check and detached-doc-comment check passed. The backup round trip runs on
+Android because Robolectric’s file-descriptor interceptor cannot close the Android URI stream
+on this JDK. The JVM persistence test covers transactions, DB reopen and goal deletion independently.
+
+On the final working diff, Windows and JDK 17 ran the full `Tools/android/Test.ps1` suite with
+6,765 cases, zero failures or errors, and six existing skips. `Tools/android/Build.ps1 -Flavor Both`
+assembled Full and Demo debug APKs. The final seeded Demo run passed the two Goals UI cases,
+four navigation cases and the Android backup round trip. Separate Demo instrumentation launches
+verified persistence across a forced process stop. No physical strap behavior changed.

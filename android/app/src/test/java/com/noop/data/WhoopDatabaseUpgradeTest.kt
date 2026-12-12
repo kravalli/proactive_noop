@@ -59,7 +59,12 @@ class WhoopDatabaseUpgradeTest {
 
     @Test
     fun previousReleasedSchemaOpensThroughTheProductionMigrationChain() {
-        helper.createDatabase(databaseName, previousVersion).close()
+        helper.createDatabase(databaseName, previousVersion).use { db ->
+            db.execSQL(
+                "INSERT INTO workout (deviceId, startTs, endTs, sport, source) " +
+                    "VALUES ('goal-migration-fixture', 100, 200, 'Running', 'manual')",
+            )
+        }
 
         val migrated = Room.databaseBuilder(
             instrumentation.targetContext,
@@ -72,6 +77,10 @@ class WhoopDatabaseUpgradeTest {
 
         try {
             val db = migrated.openHelper.writableDatabase
+            db.query("SELECT COUNT(*) FROM workout WHERE deviceId = 'goal-migration-fixture'").use {
+                check(it.moveToFirst())
+                assertEquals(1, it.getInt(0))
+            }
             val cursor = db.query("PRAGMA user_version")
             cursor.use {
                 check(it.moveToFirst()) { "PRAGMA user_version returned no row" }

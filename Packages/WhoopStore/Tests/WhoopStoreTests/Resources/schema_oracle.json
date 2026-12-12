@@ -1,6 +1,6 @@
 {
   "_readme": "SHARED Room<->GRDB SCHEMA ORACLE (#775). Two byte-identical copies: Packages/WhoopStore/Tests/WhoopStoreTests/Resources/schema_oracle.json and android/app/src/test/resources/schema_oracle.json. SchemaOracleTests.swift compares GRDB's PRAGMA table_info/index_list against it; SchemaOracleTest.kt compares Room's exported schema JSON against it. `columns` is the iOS/GRDB shape in GRDB column order (macOS is the reference implementation); every way Android differs is spelled out in an `android` / `iosAbsent` / `androidColumnOrder` override naming a key in `divergenceReasons`. Adding a column, reordering one, or changing a type/nullability on one platform only fails both suites until it is either fixed or written down here.",
-  "roomVersion": 42,
+  "roomVersion": 43,
   "grdbMigrations": [
     "v1",
     "v2",
@@ -2242,6 +2242,92 @@
       "primaryKey": [
         "deviceId",
         "ts"
+      ],
+      "indices": []
+    },
+    "workoutGoal": {
+      "platform": "android_only",
+      "reason": "Feature 008 stores user-defined workout goals in the Android Room backup database. Apple GRDB and the shared settings whitelist retain their existing contract.",
+      "columns": [
+        {
+          "name": "id",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "createdAt",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "zoneId",
+          "affinity": "TEXT",
+          "notNull": true,
+          "default": null
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "indices": []
+    },
+    "workoutGoalInterval": {
+      "platform": "android_only",
+      "reason": "Feature 008 stores user-defined workout goals in the Android Room backup database. Apple GRDB and the shared settings whitelist retain their existing contract.",
+      "columns": [
+        {
+          "name": "goalId",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "startedAt",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "endedAt",
+          "affinity": "INTEGER",
+          "notNull": false,
+          "default": null
+        }
+      ],
+      "primaryKey": [
+        "goalId",
+        "startedAt"
+      ],
+      "indices": []
+    },
+    "workoutGoalTarget": {
+      "platform": "android_only",
+      "reason": "Feature 008 stores user-defined workout goals in the Android Room backup database. Apple GRDB and the shared settings whitelist retain their existing contract.",
+      "columns": [
+        {
+          "name": "goalId",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "effectiveAt",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "minimum",
+          "affinity": "INTEGER",
+          "notNull": true,
+          "default": null
+        }
+      ],
+      "primaryKey": [
+        "goalId",
+        "effectiveAt"
       ],
       "indices": []
     },
