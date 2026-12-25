@@ -19,6 +19,9 @@ appearance and background/card/chart preferences and apply accessibility behavio
 components. Verify that color and decorative effects do not change metric meaning or control
 availability.
 
+The shared Android visual refinements in [Feature 011](../specs/011-design-refinement.md) supersede the original
+default glow and geometry guidance. Existing accessibility and preference contracts apply.
+
 ## Functional requirements
 
 - FR-01: Use Palette/PaletteTokens.kt and Metrics as the only source for colors, typography, spacing and semantic styles; extend existing tokens where gaps exist.

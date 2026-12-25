@@ -1258,13 +1258,14 @@ private fun BarSlot(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val tint = if (active) Palette.accent else Palette.textSecondary
+    val tint = if (active) Palette.onTint(Palette.accent, Palette.accentMuted) else Palette.textSecondary
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(Metrics.actionRadius)
     Column(
         modifier = modifier
             .sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
+            .then(if (active) Modifier.tealEdge() else Modifier)
             .clip(shape)
             .then(if (active) Modifier.background(Palette.accentMuted, shape) else Modifier)
             .then(if (focused) Modifier.border(Metrics.space2, Palette.textPrimary, shape) else Modifier)
@@ -1286,6 +1287,7 @@ private fun BarSlot(
         Text(
             label,
             style = NoopType.footnote.copy(
+                shadow = if (active) Palette.accentTextHalo() else null,
                 fontSize = 10.sp * BottomBarStyleStore.scale,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             ),

@@ -53,6 +53,9 @@ class DesignFoundationTokensTest {
 
     @Test
     fun `interactive target and spacing remain tokenized`() {
+        assertEquals(12.dp, Metrics.cardRadius)
+        assertEquals(10.dp, Metrics.actionRadius)
+        assertEquals(1.dp, Metrics.divider)
         assertEquals(48.dp, Metrics.minTouchTarget)
         assertEquals(4.dp, Metrics.space4)
         assertEquals(8.dp, Metrics.space8)

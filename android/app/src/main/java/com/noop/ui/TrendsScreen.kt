@@ -201,7 +201,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
                 DailyTrendMetric.Charge -> stringResource(R.string.trends_score_unit) to Palette.chargeColor
                 DailyTrendMetric.Effort -> "/${UnitFormatter.effortScaleMax(effortScale)}" to Palette.effortColor
                 DailyTrendMetric.Rest -> stringResource(R.string.trends_score_unit) to Palette.restColor
-                DailyTrendMetric.Hrv -> "ms" to Palette.metricPurple
+                DailyTrendMetric.Hrv -> "ms" to Palette.hrv
                 DailyTrendMetric.RestingHr -> "bpm" to Palette.metricRose
             }
             key(activeDevice, metric, period) {
@@ -804,7 +804,7 @@ internal fun TrendHostCard(card: HostedCard, days: List<DailyMetric>, effortScal
     when (card) {
         HostedCard.TREND_HRV -> MetricTrendCard(
             title = stringResource(R.string.trends_hrv_full), unit = "ms",
-            color = Palette.metricPurple,
+            color = Palette.hrv,
             higherIsBetter = true,
             resolved = remember(days) { resolveMetric(days, range) { it.avgHrv } },
             fmt = { "${it.roundToInt()}" },
