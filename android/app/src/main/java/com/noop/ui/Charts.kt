@@ -291,7 +291,7 @@ fun Sparkline(
                     }
                     val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     onDrawBehind {
-                        drawPath(path = path, color = color, style = stroke)
+                        drawTealLine(path, color, stroke)
                     }
                 }
             },
@@ -607,7 +607,7 @@ fun LineChart(
                             // The line itself. A zone-colored chart assigns each sampled interval the
                             // zone at its starting bucket; gaps still follow the same segment ranges.
                             if (cleanPointColors == null) {
-                                for (path in linePaths) drawPath(path = path, color = color, style = lineStroke)
+                                for (path in linePaths) drawTealLine(path, color, lineStroke)
                             } else {
                                 for (range in segments) {
                                     for (i in (range.first + 1)..range.last) {
@@ -1462,4 +1462,12 @@ fun TimelineChart(
             )
         }
     }
+}
+
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTealLine(path: Path, color: Color, stroke: Stroke) {
+    val halo = Palette.tealHalo(color)
+    if (halo != Color.Transparent) {
+        drawPath(path, halo, style = Stroke(stroke.width + 2 * Metrics.haloRadius.toPx(), cap = stroke.cap, join = stroke.join))
+    }
+    drawPath(path, color, style = stroke)
 }

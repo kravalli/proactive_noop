@@ -3772,7 +3772,7 @@ private fun HeroMetricRows(
                 value = hrv?.let { "${it.roundToInt()} ms" } ?: NO_DATA,
                 date = hrvDate,
                 sourceLabel = todayVitalSourceLabel(viewModel, days, "hrv", hrvDate, hrv),
-                tint = Palette.metricCyan,
+                tint = Palette.hrv,
                 fraction = hrv?.let { (it / 120.0).coerceIn(0.0, 1.0) },
                 metricKey = dashboardCardMetricKey(DashboardCard.HRV),
                 onOpenMetric = onOpenMetric,
@@ -4331,17 +4331,17 @@ private fun dashboardCardDestination(
 /** A dashboard card's WHOOP-token tint (icon + accent). Score cards take their domain colour; vitals take
  *  their biometric hue; everything else the blue accent. No gold (WHOOP), tokens only. Mirrors iOS
  *  dashboardTint. This drives the mini liquid ring's tint on each row, so it follows the iOS `liquidCard`
- *  per-card tints exactly: Stress=accent, Fitness age=charge-green, Vitality=liquid-purple, HRV=cyan,
+ *  per-card tints exactly: Stress=amber, Fitness age=charge-green, Vitality=liquid-purple, HRV=teal,
  *  Resting HR=rose, Respiratory=accent, Steps=cyan, Sleep=rest, Coupled=charge. */
 private fun dashboardCardTint(card: DashboardCard): Color = when (card) {
     // iOS `liquidCard`: stress → StrandPalette.accent (blue), not the Effort orange.
-    DashboardCard.STRESS -> Palette.accent
+    DashboardCard.STRESS -> Palette.stressColor
     DashboardCard.FITNESS_AGE -> Palette.chargeColor
     DashboardCard.VO2MAX -> Palette.chargeColor
     // iOS vitality → liquidPurple (#9b7bff).
     DashboardCard.VITALITY -> LIQUID_PURPLE
-    // iOS hrv → metricCyan (this theme's metricPurple is a blue, cyan reads as the iOS HRV teal).
-    DashboardCard.HRV -> Palette.metricCyan
+
+    DashboardCard.HRV -> Palette.hrv
     DashboardCard.RESTING_HR -> Palette.metricRose
     DashboardCard.RESPIRATORY -> Palette.accent
     DashboardCard.BLOOD_OXYGEN -> Palette.metricCyan
@@ -5673,7 +5673,7 @@ private fun DriverRow(driver: ChargeDriver) {
 //
 // "CONTRIBUTORS", what drove today's Charge, each as a labelled progress bar in the shared stage/zone
 // bar style (inset track, round-capped metric-hue fill, right-aligned read-out). Design-Reset tokens
-// (iOS RecoveryContributorsSection parity): HRV reads teal (metricCyan), Resting HR the recovery/Charge
+// (iOS RecoveryContributorsSection parity): HRV reads teal, Resting HR the recovery/Charge
 // world (chargeColor), Sleep and Respiratory the blue sleep world. Each bar's fraction is a
 // presentation-only normalisation of the day's value to a typical adult span, no scoring/logic change.
 // Suppressed entirely until at least one contributor has a value.
@@ -5695,12 +5695,12 @@ private fun RecoveryContributorsSection(day: DailyMetric?, carriedDay: DailyMetr
     SectionHeader(uiString(R.string.today_contributors), overline = overline, trailing = uiString(R.string.today_what_drove_charge))
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
-            // HRV, higher is better; map a typical 20–120 ms span. Teal (its biometric hue; iOS metricCyan).
+            // HRV, higher is better; map a typical 20–120 ms span.
             ContributorBar(
                 label = uiString(R.string.today_metric_hrv),
                 readout = hrv?.let { "${it.roundToInt()} ms" } ?: NO_DATA,
                 fraction = hrv?.let { ((it - 20.0) / 100.0) },
-                color = Palette.metricCyan,
+                color = Palette.hrv,
             )
             // Resting HR, lower is better, so invert a typical 40–80 bpm span. Charge/recovery world (iOS
             // chargeColor, the recovery contributor reads on the WHOOP-green Charge world, not gold).
@@ -6066,7 +6066,7 @@ private fun MetricGrid(
                 label = "HRV",
                 value = v?.let { "${it.roundToInt()}" } ?: NO_DATA,
                 unit = if (v != null) "ms" else "",
-                tint = Palette.metricCyan,
+                tint = Palette.hrv,
                 frac = v?.let { (it / 120.0).coerceIn(0.0, 1.0) },
                 spark = w.hrv,
             )

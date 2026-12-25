@@ -413,7 +413,28 @@ private fun DailyTrendPlot(
                 else drawRect(color, Offset(point.x - width / 2f, minOf(point.y, zero)), Size(width, height))
             }
         } else {
+            val halo = Palette.tealHalo(color)
             for (segment in segments) {
+                if (halo != Color.Transparent) {
+                    val outlinePath = androidx.compose.ui.graphics.Path()
+                    val first = positions[segment.first]
+                    outlinePath.moveTo(first.x, first.y)
+                    for (index in segment.first + 1..segment.last) {
+                        val point = positions[index]
+                        outlinePath.lineTo(point.x, point.y)
+                    }
+                    val showPoints = segment.first == segment.last || points.size <= 30
+                    val radius = Metrics.haloRadius.toPx() + if (showPoints) inset / 3f else inset / 6f
+                    if (segment.first == segment.last) {
+                        drawCircle(halo, radius, first)
+                    } else {
+                        drawPath(outlinePath, halo, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 2 * radius,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                        ))
+                    }
+                }
                 for (index in segment.first until segment.last) {
                     drawLine(color, positions[index], positions[index + 1], strokeWidth = inset / 3f)
                 }

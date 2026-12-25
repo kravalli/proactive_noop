@@ -19,7 +19,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,9 +101,8 @@ internal fun TodayHrvHistory(
                 val low = observed.minOf { it.value }
                 val high = observed.maxOf { it.value }
                 val spread = high - low
-                val color = Palette.accent
+                val color = Palette.hrv
                 val grid = Palette.hairline
-                val dark = !Palette.isLight
                 Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                     Column(
                         modifier = Modifier.height(Metrics.trendStripHeight),
@@ -120,17 +122,25 @@ internal fun TodayHrvHistory(
                         val y = inset + fraction * (size.height - 2 * inset)
                         drawLine(grid, Offset(inset, y), Offset(size.width - inset, y), Metrics.divider.toPx())
                     }
+                    val path = Path()
+                    val halo = Palette.tealHalo(color)
+                    val radius = Metrics.space2.toPx()
                     calendar.forEachIndexed { index, point ->
                         if (point != null) {
                             val current = position(index, point)
-                            val previous = calendar.getOrNull(index - 1)
-                            if (previous != null) {
-                                val start = position(index - 1, previous)
-                                if (dark) drawLine(color.copy(alpha = .19f), start, current, Metrics.space6.toPx(), StrokeCap.Round)
-                                drawLine(color, start, current, Metrics.space2.toPx(), StrokeCap.Round)
+                            if (calendar.getOrNull(index - 1) == null) {
+                                path.moveTo(current.x, current.y)
+                                if (calendar.getOrNull(index + 1) == null && halo != androidx.compose.ui.graphics.Color.Transparent) {
+                                    drawCircle(halo, radius + Metrics.haloRadius.toPx(), current)
+                                }
+                            } else {
+                                path.lineTo(current.x, current.y)
                             }
-                            drawCircle(color, Metrics.space2.toPx(), current)
                         }
+                    }
+                    drawTealLine(path, color, Stroke(radius, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    calendar.forEachIndexed { index, point ->
+                        if (point != null) drawCircle(color, radius, position(index, point))
                     }
                 }
                 }

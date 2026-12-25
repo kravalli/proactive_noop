@@ -17,6 +17,60 @@ follow-ups in its working tree. Earlier feature records below retain their origi
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Accepted and integrated | AC-01–AC-06, full regression, both APKs, connected Goals/navigation/notification/backup/restart checks and offline manual goal progress passed. | None for the accepted scope. | Integrated. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | Accepted under updated scope and integrated | AC-01–AC-05, deterministic rules, controlled production profiles, offline cold restarts, live day rollover, local data changes, both themes, enlarged text and keyboard focus passed. Independent review passed. | TalkBack walkthrough waived by the product owner. Existing WHOOP imports require re-import to populate guidance. | Integrated. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Accepted and integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b` | Both APKs, full JVM and connected tests, optional settings, permission denied/restored, local alarm and prior continuous offline Samsung reboot/Doze check passed. | None for the accepted scope. | Integrated. |
+| [011 Design refinement](../specs/011-design-refinement.md) | Approved on `codex/011-design-refinement` from `c349653c` | AC-01–AC-05 verified on emulator and Samsung phone. | Integrated Android foundation | Branch review and integration. |
+
+## 011 shared Android refinement · 2026-12-25
+
+The independent Codex reviewer `/root/review` inspected the actual uncommitted
+diff against `c349653c` on `codex/011-design-refinement`. The final review
+confirmed the shared HRV role and disconnected paths across missing days.
+`git diff --check android` passed. The captures use seeded Demo data on
+NOOP_Validation_API_34 at 1080 × 2400. A temporary instrumentation fixture
+rendered AppRoot and Settings directly and was removed from the source tree.
+
+- AC-01 — Verified. Today and Trends show teal HRV, both reporting 89 ms.
+  The Classic chart and ring both use purple. Rest, Effort and Stress retain
+  separate roles. Recovery bands and destructive actions retain their mappings.
+- AC-02 — Verified. Token checks cover 12 dp cards, 10 dp actions, 1 dp
+  borders, spacing, 48 dp targets and tabular digits. The segmented track
+  reserves 4 dp above and below each target. The captures show flat selection.
+- AC-03 — Visual treatment approved by the user on 2026-12-25. The dark treatment uses
+  a 4 dp teal edge at 10% and 2 dp text shadows at 6%. The chart follows
+  each contiguous run once. Light captures show flat strokes. Compare
+  `011-HRV-comparison.png` against the approved preview.
+- AC-04 — Verified for the tested configurations. Appearance and foreground contrast tests passed. The
+  fixture recreated the activity and reloaded Light, Classic, 80% card
+  opacity, 125% navigation scale and a custom accent with animator scale zero.
+  The 1.5× font capture shows stacked scores. The disabled next-reading
+  action is visible. A separate keyboard check requested focus on the first
+  segment and verified Tab moved it to the second. The custom navigation
+  capture measured 12.7:1 for the selected label against its rendered fill.
+  See `011-focus.log`, `011-focus.png`, `011-restart.png` and `011-custom.png`.
+- AC-05 — Verification complete. JDK 17 focused checks passed. Full JVM
+  reports show 6,830 tests, six skipped and zero failures or errors. Full
+  and Demo debug APKs built. The Room snapshot regenerated on retry. Demo
+  instrumentation passed 18 tests with two restart-only Goals tests skipped.
+  Five capture checks passed. Reviewed Today, Health, Workout, Trends, Goals
+  and Settings. Evidence is under `android/captures/` in `011-Focused.log`,
+  `011-HRV-comparison.png` and the individual `011-*.png` files.
+
+### Physical phone verification · 2026-12-25
+
+The Samsung SM-S938B ran Android 17 in German at 1080 × 2340 and 450 dpi.
+The separate Demo debug APK used seeded offline data. The existing Espresso
+3.5.1 runner stopped during setup because Android 17 lacked
+`InputManager.getInstance()`. The emulator results above cover that suite.
+A temporary Android instrumentation fixture used ActivityScenario and
+UiAutomation touch input on the phone. All five checks passed. The fixture
+was removed from the source tree.
+
+Phone captures show all five tabs, Settings, both themes, 1.5× text and
+the saved Classic style after activity recreation. Today and Trends both
+showed 89 ms with teal HRV. Classic restored purple HRV, 80% card opacity
+and 125% navigation scale. Health displayed the populated Sleep card.
+Evidence is in `android/captures/011-phone.log`, `011-phone-espresso.log`
+and `phone-011-*.png`.
+
 ## Approved redesign direction · 2026-12-17
 
 The product owner approved Data-Focused Modern with the balanced Electric Precision palette,

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pins the default [GlowRing] to a flat arc, with an explicit Today-only halo opt-in.
+ * Pins the flat ring, the dark teal treatment and the explicit Today halo opt-in.
  *
  * The iOS `StrandDesign.GlowRing` dropped the additive bloom in the Design Reset ("NO glow. A flat,
  * crisp solid arc only"); this Compose twin, ported days earlier, kept a stand-in for the bloom and
@@ -43,10 +43,21 @@ class GlowRingFlatArcTest {
             .map { it.substringBefore("//") }
             .joinToString("\n")
 
-    private fun haloBlock(): String = code().substringAfter("if (subtleHalo) {", "")
+    private fun haloBlock(): String = code().substringAfter("if (subtleHalo && !Palette.isLight) {", "")
         .substringBefore("}")
 
-    private fun defaultCode(): String = code().replace(haloBlock(), "")
+    private fun tealBlock(): String = code().substringAfter("if (halo != Color.Transparent) {", "")
+        .substringBefore("}")
+
+    private fun defaultCode(): String = code().replace(haloBlock(), "").replace(tealBlock(), "")
+
+    @Test
+    fun `teal halo uses the shared palette gate and radius`() {
+        assertTrue(code().contains("val halo = Palette.tealHalo(color)"))
+        assertEquals(1, Regex("drawArc\\(").findAll(tealBlock()).count())
+        assertTrue(tealBlock().contains("Metrics.haloRadius.toPx()"))
+        assertTrue(code().contains("else if (subtleHalo && !Palette.isLight)"))
+    }
 
     @Test
     fun `halo is opt in and restrained`() {

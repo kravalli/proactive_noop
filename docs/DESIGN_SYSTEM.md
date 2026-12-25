@@ -47,7 +47,7 @@ defines the default design reference for the redesign.
 Circular gauges have a neutral track and a colored arc on a known scale. Display the numeric
 value and unit inside or alongside the ring. Show an empty track with an explicit unavailable
 state for missing readings; preserve carried/stale dates and calibration explanations.
-For the default dark style, use an approximately 6 dp soft halo at approximately 19% opacity
+For the default dark style, use an restrained metric halo, with the lighter Feature 011 treatment for teal
 on colored gauge arcs, chart lines/points and selected navigation or meaningful accent details.
 Surfaces and text remain crisp and matte. Glow is decorative, secondary to the value, and must
 respect reduced-motion and light-theme contrast. Do not animate it continuously or depend on
@@ -60,6 +60,21 @@ including Stress and logged Hydration. Retain Health Monitor as an explicitly op
 Workout uses a history-accessible training hub, reusable plan and template editors, set logging,
 and the existing live activity recorder. Goals show a user-defined weekly target, actual
 progress and active/paused state. Details and edit paths stay accessible.
+
+## Approved refinement
+
+[Feature 011](../specs/011-design-refinement.md) defines the shared Android presentation. Use matte grey surfaces, a 1 dp
+hairline, 12 dp cards and 10 dp actions. Use flat tonal teal for selected controls,
+solid teal for primary actions and a distinct destructive role. Reserve circles for
+gauges and icon controls. Preserve the existing semantic metric colors and bands.
+Use a single HRV color across chart and summary. Keep blue for Effort and established
+data roles. The brand stays teal.
+
+In the default dark theme, apply a faint static teal halo to teal marks, icons, links,
+labels, selected controls, buttons, chart strokes, points and accent edges. Use the
+lightest treatment on small text. Keep the foreground crisp and avoid stacking halos
+on nested elements. Light mode uses flat, contrast-checked equivalents. Preserve
+custom appearance, focus outlines and reduced motion.
 
 ## Existing Compose foundation
 

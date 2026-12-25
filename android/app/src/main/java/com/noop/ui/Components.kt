@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +71,6 @@ import androidx.compose.ui.draw.clip
 import android.content.Context
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -101,21 +101,6 @@ import kotlin.math.sin
 // Every screen composes ONLY these. Fixed dimensions + one spacing scale guarantee
 // the uniform, instrument-grade look from the reference.
 
-// MARK: - Frosted card surface (Titanium & Gold) + NoopCard
-//
-// The card surface: a deep-navy fill (cardFillTop → cardFillBottom), rounded corners, a
-// very faint DIAGONAL accent-gradient wash and a flat 1px hairline border — NO shadow
-// (Titanium & Gold cards sit flat on the navy field; depth comes from the hairline + fill,
-// not a drop shadow). `Modifier.frostedCardSurface(tint = …)` is the one place the look
-// lives so NoopCard / ad-hoc surfaces all share it. Pass a domain tint (or null for the
-// neutral gold wash).
-
-/**
- * Paint the frosted-card surface (navy fill + faint diagonal accent wash + flat hairline
- * border, no shadow) behind the content. [tint] colours the wash + border bias; null uses a
- * near-neutral gold wash. Drawn with `drawBehind` so the animation/recomposition of the card's
- * content never reaches this surface subtree. Mirrors StrandDesign's FrostedCardSurface.
- */
 /** App-wide card-surface opacity (0f = fully see-through, 1f = solid), driven by the "Card transparency"
  *  setting. Reactive (a mutableState) so the Settings slider live-previews; initialised from NoopPrefs at
  *  app start via [init]. Only the card SURFACE (fill + border + wash) fades — the card's CONTENT is drawn
@@ -127,6 +112,19 @@ object CardAppearance {
     }
 }
 
+internal fun Modifier.tealEdge(): Modifier = drawBehind {
+    val halo = Palette.tealHalo(Palette.accent)
+    if (halo != Color.Transparent) {
+        val radius = Metrics.actionRadius.toPx()
+        drawRoundRect(
+            color = halo,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
+            style = Stroke(width = Metrics.haloRadius.toPx() * 2),
+        )
+    }
+}
+
+/** Matte surface with a hairline and an optional teal edge at the saved card opacity. */
 fun Modifier.frostedCardSurface(
     tint: Color? = null,
     cornerRadius: Dp = Metrics.cardRadius,
@@ -137,46 +135,22 @@ fun Modifier.frostedCardSurface(
     // live-preview. Content drawn above the surface is unaffected, so numbers/labels stay readable.
     val op = CardAppearance.opacity
     this
-        // Elevation idiom: DARK is flat (the hairline + hue carry the edge). LIGHT raises the white card
-        // off the warm-paper canvas with a soft drop shadow — the hairline alone is too faint on paper.
-        .then(
-            if (Palette.isLight)
-                Modifier.shadow(elevation = (6f * op).dp, shape = RoundedCornerShape(cornerRadius), clip = false)
-            else Modifier
-        )
         .drawBehind {
             val radiusPx = cornerRadius.toPx()
             val corner = androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx)
             val fill = Palette.surfaceRaised.copy(alpha = Palette.surfaceRaised.alpha * op)
             val border = Palette.hairline.copy(alpha = Palette.hairline.alpha * op)
 
-            if (tint == null) {
-                // NEUTRAL card (iOS FrostedCardSurface tint == nil): a FLAT raised surface — no vertical
-                // bevel gradient, no accent wash, and a PLAIN hairline border (no accent bias).
-                drawRoundRect(color = fill, cornerRadius = corner)
-                drawRoundRect(color = border, cornerRadius = corner, style = Stroke(width = 1.dp.toPx()))
-            } else {
-                // TINTED card (iOS parity, 2026-06-23 "synthesis has the old blue style"): a FLAT raised
-                // surface — the SAME WHOOP grey as the neutral card, NO navy bevel gradient — carrying only
-                // a whisper of the domain tint as a diagonal hue wash so it stays in the grey family.
-                // 1) Flat raised fill — identical to the neutral card.
-                drawRoundRect(color = fill, cornerRadius = corner)
-                // 2) Faint diagonal accent hue wash over the flat fill (matches iOS FrostedCardSurface ~0.05).
+            drawRoundRect(color = fill, cornerRadius = corner)
+            val halo = Palette.tealHalo(tint ?: Color.Transparent)
+            if (halo != Color.Transparent) {
                 drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colorStops = arrayOf(
-                            0.0f to tint.copy(alpha = 0.05f * washStrength * op),
-                            0.5f to tint.copy(alpha = 0.015f * washStrength * op),
-                            1.0f to Color.Transparent,
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height),
-                    ),
+                    color = halo.copy(alpha = halo.alpha * op * washStrength),
                     cornerRadius = corner,
+                    style = Stroke(width = Metrics.haloRadius.toPx()),
                 )
-                // 3) Plain 1px hairline (no accent bias) — matches the neutral card.
-                drawRoundRect(color = border, cornerRadius = corner, style = Stroke(width = 1.dp.toPx()))
             }
+            drawRoundRect(color = border, cornerRadius = corner, style = Stroke(width = Metrics.divider.toPx()))
         }
 }
 
@@ -500,8 +474,11 @@ fun SourceBadge(text: String, tint: Color = Palette.accent, modifier: Modifier =
     ) {
         Text(
             text = text.uppercase(),
-            style = NoopType.overline.copy(fontSize = 10.sp, letterSpacing = 0.5.sp),
-            color = tint,
+            style = NoopType.overline.copy(
+                fontSize = 10.sp, letterSpacing = 0.5.sp,
+                shadow = if (tint == Palette.accent) Palette.accentTextHalo() else null,
+            ),
+            color = Palette.onTint(tint),
             maxLines = 1,                      // #74: e.g. "ON-DEVICE" stays on one line, never wraps the hero
             overflow = TextOverflow.Ellipsis,
         )
@@ -711,12 +688,13 @@ fun <T> SegmentedPillControl(
     // history builds. Defaulted so every existing call site is untouched.
     enabled: (T) -> Boolean = { true },
     accessibilityLabel: String? = null,
-    controlHeight: Dp = 36.dp,
+    controlHeight: Dp = Metrics.minTouchTarget,
 ) {
-    val outerShape = RoundedCornerShape(50)
+    val outerShape = RoundedCornerShape(Metrics.cardRadius)
     val scrollsForLargeText = adaptsToAvailableWidth && LocalDensity.current.fontScale > 1f
     val usesEqualWidth = adaptsToAvailableWidth && !scrollsForLargeText
     val rangeScrollState = rememberScrollState()
+    // The track reserves space for the inset around each selectable segment.
     // The track is a fixed-height pill; the selected pill FILLS that height so its inset is EQUAL on
     // every side (container padding 4, pill horizontal padding only). The old compact pill inside a
     // taller row left more vertical margin than horizontal — it read as off-centre. Mirrors iOS's
@@ -727,7 +705,7 @@ fun <T> SegmentedPillControl(
             .then(if (accessibilityLabel != null) Modifier.semantics { contentDescription = accessibilityLabel } else Modifier)
             .then(if (scrollsForLargeText) Modifier.horizontalScroll(rangeScrollState) else Modifier)
             .then(if (usesEqualWidth) Modifier.fillMaxWidth() else Modifier)
-            .height(controlHeight)
+            .height(maxOf(controlHeight, Metrics.minTouchTarget + Metrics.space4 * 2))
             .clip(outerShape)
             .background(Palette.surfaceInset)
             .border(1.dp, Palette.hairline, outerShape)
@@ -738,16 +716,10 @@ fun <T> SegmentedPillControl(
         items.forEach { item ->
             val selected = item == selection
             val itemEnabled = enabled(item)
-            // Selected segment is SELECTION CHROME → follows the accent: a gold gradient + gold-deep ink
-            // on dark; a flat blue accent + white ink on light (so light selection matches the blue
-            // chrome, not gold). Unselected stays clear with tertiary text; disabled dims further.
-            val pillShape = RoundedCornerShape(50)
-            val pillBg = if (selected) {
-                if (Palette.isLight) Modifier.background(Palette.accent, pillShape)
-                else Modifier.background(Brush.linearGradient(*Palette.goldGradient.toTypedArray()), pillShape)
-            } else {
-                Modifier
-            }
+            val pillShape = RoundedCornerShape(Metrics.actionRadius)
+            val interaction = remember { MutableInteractionSource() }
+            val focused by interaction.collectIsFocusedAsState()
+            val pillBg = if (selected) Modifier.background(Palette.accentMuted, pillShape) else Modifier
             Box(
                 modifier = Modifier
                     // Fill the track height so the pill's inset is equal top/bottom/left/right.
@@ -755,11 +727,12 @@ fun <T> SegmentedPillControl(
                     .fillMaxHeight()
                     .clip(pillShape)
                     .then(pillBg)
+                    .then(if (focused) Modifier.border(Metrics.space2, Palette.textPrimary, pillShape) else Modifier)
                     .selectable(
                         selected = selected,
                         enabled = itemEnabled,
                         role = Role.Tab,
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = interaction,
                         indication = null,
                         onClick = { onSelect(item) },
                     )
@@ -768,14 +741,15 @@ fun <T> SegmentedPillControl(
             ) {
                 Text(
                     text = label(item),
-                    style = NoopType.captionNumber,
+                    style = NoopType.captionNumber.copy(
+                        shadow = if (selected && itemEnabled) Palette.accentTextHalo() else null,
+                    ),
                     maxLines = if (adaptsToAvailableWidth) 1 else Int.MAX_VALUE,
                     overflow = if (adaptsToAvailableWidth) TextOverflow.Ellipsis else TextOverflow.Clip,
                     color = when {
-                        selected && Palette.isLight -> androidx.compose.ui.graphics.Color.White
-                        selected -> Palette.goldDeepText
                         !itemEnabled -> Palette.textTertiary.copy(alpha = 0.45f)
-                        else -> Palette.textTertiary
+                        selected -> Palette.onTint(Palette.accent, Palette.accentMuted)
+                        else -> Palette.textSecondary
                     },
                 )
             }
@@ -1151,7 +1125,11 @@ fun GlowRing(
                     if (animFraction > 0.001f) {
                         // The default remains the crisp flat arc used by other screens (#2407).
                         // Today opts into the approved restrained halo in the dark theme.
-                        if (subtleHalo) {
+                        val halo = Palette.tealHalo(color)
+                        if (halo != Color.Transparent) {
+                            drawArc(halo, -90f, sweep, false, topLeft = tl, size = arcSize,
+                                style = Stroke(width = stroke + 2 * Metrics.haloRadius.toPx(), cap = StrokeCap.Round))
+                        } else if (subtleHalo && !Palette.isLight) {
                             drawArc(color.copy(alpha = .19f), -90f, sweep, false,
                                 topLeft = tl, size = arcSize,
                                 style = Stroke(width = stroke + Metrics.space6.toPx(), cap = StrokeCap.Round))
@@ -1670,7 +1648,11 @@ fun BackupFailureDialog(message: String, onDismiss: () -> Unit) {
         text = { Text(message, style = NoopType.subhead, color = Palette.textSecondary) },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(uiString(R.string.l10n_components_close_bbfa773e), color = Palette.accent)
+                Text(
+                    uiString(R.string.l10n_components_close_bbfa773e),
+                    color = Palette.accentTextOnRaised,
+                    style = NoopType.body.copy(shadow = Palette.accentTextHalo()),
+                )
             }
         },
         dismissButton = {
