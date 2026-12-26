@@ -103,6 +103,8 @@ class LiftPlanStoreTest {
                     assertEquals(first.await(), second.await())
                     assertNull(store.activeDraft())
                     val saved = store.completed().first().single()
+                    assertNull(saved.workoutDeviceId)
+                    assertEquals(0, db.whoopDao().workoutsCount("my-whoop", 0, Long.MAX_VALUE))
                     assertEquals("Upper A", saved.programName)
                     val sets = store.actualSets(saved.id)
                     assertEquals(listOf("Press", "Custom row"), sets.map { it.exercise })
@@ -131,6 +133,8 @@ class LiftPlanStoreTest {
                     assertTrue(store.plans().first().isEmpty())
                     val saved = store.completed().first().single()
                     assertEquals(draftId, saved.id)
+                    assertNull(saved.workoutDeviceId)
+                    assertEquals(0, db.whoopDao().workoutsCount("my-whoop", 0, Long.MAX_VALUE))
                     assertEquals("Upper A", saved.programName)
                     assertEquals(listOf(9, 5), store.actualSets(saved.id).map { it.reps })
                 } finally {
@@ -139,6 +143,57 @@ class LiftPlanStoreTest {
             }
         } finally {
             check(prefs.edit().clear().commit())
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
+    @Test
+    fun liveDraftRecoversAndLinkedWorkoutCountsOnce() = runBlocking {
+        val name = "strength-recovery.db"
+        val prefs = context.getSharedPreferences("$name-draft", 0)
+        val start = 1700000000L
+        val workout = WorkoutRow("my-whoop", start, start + 120, "Strength", "manual")
+        try {
+            val draft = open(name).let { db ->
+                try {
+                    val store = LiftPlanStore(db, prefs) { start }
+                    val initial = store.startFreehand()
+                    val warm = StrengthRow(load = "0", reps = "8", warmup = true, done = true)
+                    val page = StrengthPage(name = "Press", rows = listOf(warm, StrengthRow(load = "12.")))
+                    val state = StrengthState(listOf(page), 1.0, restUntil = start * 1000 + 30000, restOwner = warm.id)
+                    store.saveStrength(initial.id, state)
+                } finally { db.close() }
+            }
+            open(name).let { db ->
+                try {
+                    val store = LiftPlanStore(db, prefs) { start + 120 }
+                    assertEquals(draft, store.activeDraft())
+                    val saved = store.finish(draft.id, workout)
+                    assertEquals(saved, store.finish(draft.id, workout))
+                    assertEquals(workout.deviceId, saved.workoutDeviceId)
+                    assertEquals(workout.startTs, saved.workoutStartTs)
+                    assertEquals(workout.sport, saved.workoutSport)
+                    assertTrue(store.actualSets(saved.id).single().isWarmup)
+                    assertTrue(store.history("Press", "catalog-press", start + 180).isEmpty())
+                    store.linkName("Press", "catalog-press", "Press")
+                    assertEquals(saved.id, store.history("Press", "catalog-press", start + 180).single().session.id)
+                    store.pinCue("Press", "catalog-press", "Brace")
+                    assertEquals("Brace", store.cue("Press", "catalog-press"))
+                    assertEquals("", store.cue("Press", null))
+                    assertNull(store.activeDraft())
+                    val history = db.whoopDao().workouts(workout.deviceId, 0, Long.MAX_VALUE, 10)
+                    val now = java.time.Instant.ofEpochSecond(start + 180)
+                    val week = weekAt(now, java.time.ZoneId.of("UTC"))
+                    val goal = TrackedWorkoutGoal(
+                        WorkoutGoal(1, 0, "UTC"), listOf(WorkoutGoalTarget(1, 0, 1)),
+                        listOf(WorkoutGoalInterval(1, 0, null)),
+                    )
+                    assertEquals(1, goal.progress(week, now, history).observed)
+                } finally { db.close() }
+            }
+        } finally {
+            prefs.edit().clear().commit()
             context.deleteDatabase(name)
         }
         Unit

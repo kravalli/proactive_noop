@@ -1557,6 +1557,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val peakHr: Int = 0,
         val pausedAtMs: Long? = null,
         val pausedDurationMs: Long = 0L,
+        val strengthDraftId: String? = null,
     )
 
     private val _activeWorkout = MutableStateFlow<ActiveWorkout?>(null)
@@ -1650,6 +1651,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     liveStrain = w.liveStrain,
                     pausedAtMs = w.pausedAtMs,
                     pausedDurationMs = w.pausedDurationMs,
+                    strengthDraftId = w.strengthDraftId,
                 ),
             )
         }
@@ -1702,6 +1704,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             samples = snap.samples, avgHr = snap.avgHr, peakHr = snap.peakHr, liveStrain = snap.liveStrain,
             // Legacy snapshots use zero for both an unavailable score and a calculated zero.
             hasLiveStrain = snap.liveStrain != 0.0 || calculateLiveWorkoutStrain(snap.samples) == 0.0,
+            strengthDraftId = snap.strengthDraftId,
             pausedAtMs = snap.pausedAtMs, pausedDurationMs = snap.pausedDurationMs,
         )
     }
@@ -1723,6 +1726,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Abort the active workout and discard all in-flight data. */
     fun discardWorkout() {
         val w = _activeWorkout.value ?: return
+        if (w.strengthDraftId != null) {
+            if (finishingStrength) return
+            finishingStrength = true
+            viewModelScope.launch {
+                try {
+                    strengthWrite?.join()
+                    strengthStore.discard(w.strengthDraftId)
+                    activeWorkoutStore.clear()
+                    _activeWorkout.value = null
+                    _lastWorkout.value = null
+                } finally {
+                    finishingStrength = false
+                }
+            }
+            return
+        }
         _activeWorkout.value = null
         gpsJob?.cancel(); gpsJob = null
         activeWorkoutStore.clear()
@@ -1736,13 +1755,142 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Finish the active workout: score the captured HR window + finalize the GPS route, save a
      *  WorkoutRow, and (opt-in) write it to Health Connect. A session with no HR AND no track is
      *  discarded quietly. Double-buzz confirms the save. */
+    internal val strengthStore by lazy {
+        com.noop.data.LiftPlanStore(
+            com.noop.data.WhoopDatabase.get(appContext),
+            appContext.getSharedPreferences("noop-strength-draft", android.content.Context.MODE_PRIVATE),
+        )
+    }
+
+    internal val strengthState = MutableStateFlow<com.noop.data.StrengthState?>(null)
+    private var strengthWrite: kotlinx.coroutines.Job? = null
+
+    internal fun updateStrength(state: com.noop.data.StrengthState) {
+        val id = _activeWorkout.value?.strengthDraftId ?: return
+        if (finishingStrength) return
+        strengthState.value = state
+        val previous = strengthWrite
+        strengthWrite = viewModelScope.launch {
+            previous?.join()
+            try {
+                strengthStore.saveStrength(id, state)
+            } catch (failure: IllegalStateException) {
+                android.util.Log.w("Strength", "Draft write failed", failure)
+            }
+        }
+    }
+
+    internal suspend fun strengthPage(
+        name: String, catalog: String?, started: Long, factor: Double,
+        target: com.noop.data.LiftPlanStore.Target? = null,
+    ): com.noop.data.StrengthPage {
+        val prior = strengthStore.history(name, catalog, started).firstOrNull()
+        val previous = prior?.sets.orEmpty().filterNot { it.isWarmup }
+        val fallback = previous.lastOrNull { it.weightKg != null }?.weightKg
+        val rows = List(target?.sets ?: 1) { index ->
+            val weight = previous.getOrNull(index)?.weightKg ?: fallback ?: target?.kg
+            com.noop.data.StrengthRow(load = weight?.let {
+                java.math.BigDecimal.valueOf(it * factor).setScale(2, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toPlainString()
+            }.orEmpty())
+        }
+        val date = prior?.session?.let {
+            val source = if (it.importKey.isEmpty()) "NOOP" else "Alpha Progression"
+            "${java.time.Instant.ofEpochSecond(it.startTs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()} · $source"
+        }.orEmpty()
+        return strengthDefaults(appContext, com.noop.data.StrengthPage(
+            name = name, catalogId = catalog, rest = target?.rest,
+            rows = List(target?.warmups ?: 0) { com.noop.data.StrengthRow(warmup = true) } + rows,
+            target = target?.let { "${it.low}–${it.high} reps" }.orEmpty(),
+            previous = date, alternatives = target?.alternatives.orEmpty(),
+        ))
+    }
+
+    internal suspend fun restoreStrength(id: String) {
+        strengthWrite?.join()
+        val draft = strengthStore.activeDraft()?.takeIf { it.id == id }
+        if (draft == null) {
+            if (_activeWorkout.value?.strengthDraftId == id) {
+                activeWorkoutStore.clear()
+                _activeWorkout.value = null
+            }
+            return
+        }
+        val factor = if (UnitPrefs.system(appContext) == UnitSystem.IMPERIAL) UnitFormatter.POUNDS_PER_KILOGRAM else 1.0
+        val state = draft.strength ?: com.noop.data.StrengthState(
+            draft.targets.mapIndexed { index, target ->
+                val logged = draft.actual.filter { it.exercise == index }
+                val page = strengthPage(target.exercise, target.catalogId, draft.started, factor, target)
+                if (logged.isEmpty()) page else page.copy(rows = logged.map {
+                    com.noop.data.StrengthRow(
+                        load = it.kg?.let { kg -> (kg * factor).toString().removeSuffix(".0") }.orEmpty(),
+                        reps = it.reps.toString(), done = true,
+                    )
+                } + page.rows.drop(logged.size))
+            }, factor,
+        )
+        if (_activeWorkout.value?.strengthDraftId == id) updateStrength(state)
+    }
+
+    internal fun startStrength(draft: com.noop.data.LiftPlanStore.Draft, sport: Sport) {
+        if (_activeWorkout.value != null) return
+        val workout = ActiveWorkout(
+            startMs = draft.started * 1000, sport = sport, gpsEnabled = false,
+            strengthDraftId = draft.id,
+        )
+        _activeWorkout.value = workout
+        strengthState.value = null
+        persistNonGpsWorkout(workout)
+        openActiveWorkout()
+    }
+
+    private var finishingStrength = false
+
+    private fun finishStrength(workout: ActiveWorkout, row: WorkoutRow?) {
+        val id = checkNotNull(workout.strengthDraftId)
+        if (finishingStrength) return
+        finishingStrength = true
+        viewModelScope.launch {
+            try {
+                strengthWrite?.join()
+                var draft = strengthStore.activeDraft()
+                val latest = strengthState.value
+                if (draft != null && latest != null && draft.strength != latest) {
+                    draft = strengthStore.saveStrength(id, latest)
+                }
+                if (draft != null && draft.id == id && draft.actual.isEmpty()) {
+                    if (row == null) return@launch
+                    com.noop.notif.GoalProgressAlerts.saveNewWorkout(appContext, repository, deviceId, row) {
+                        repository.upsertWorkouts(listOf(row))
+                    }
+                    strengthStore.discard(id)
+                } else if (row == null) {
+                    strengthStore.finish(id)
+                } else {
+                    com.noop.notif.GoalProgressAlerts.saveNewWorkout(appContext, repository, deviceId, row) {
+                        strengthStore.finish(id, row)
+                    }
+                }
+                activeWorkoutStore.clear()
+                _activeWorkout.value = null
+                _lastWorkout.value = row
+            } catch (failure: IllegalStateException) {
+                android.util.Log.w("Strength", "Draft unavailable", failure)
+            } catch (failure: android.database.sqlite.SQLiteException) {
+                android.util.Log.w("Strength", "Save failed", failure)
+            } finally {
+                finishingStrength = false
+            }
+        }
+    }
+
     fun endWorkout() {
         val w = _activeWorkout.value ?: return
-        _activeWorkout.value = null
+        if (w.strengthDraftId == null) _activeWorkout.value = null
         gpsJob?.cancel(); gpsJob = null
         // Drop the durable non-GPS snapshot the instant the session ends — whether it saves below or is
         // discarded as too-short — so a relaunch never rehydrates an already-finished session (#529).
-        activeWorkoutStore.clear()
+        if (w.strengthDraftId == null) activeWorkoutStore.clear()
         // The process-level session is authoritative for the route: it kept accumulating even if this
         // ViewModel was cleared mid-ride (screen off), so [w.track] may be stale. Stop it and take its
         // final track. A non-GPS workout has nothing in the session, so fall back to the local track. (#215)
@@ -1764,6 +1912,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     hrSamples = samples.size, gpsPoints = if (w.gpsEnabled) track.size else null,
                 )
             }
+            if (w.strengthDraftId != null) finishStrength(w, null)
             _lastWorkout.value = null
             return
         }
@@ -1781,6 +1930,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     gpsPoints = if (w.gpsEnabled) track.size else null,
                 )
             }
+            if (w.strengthDraftId != null) finishStrength(w, null)
             _lastWorkout.value = null
             return
         }
@@ -1818,6 +1968,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             distanceM = distanceM.takeIf { it > 0 },
             routePolyline = if (track.size >= 2) RouteMath.encode(track) else null,
         )
+        if (w.strengthDraftId != null) return finishStrength(w, row)
         _lastWorkout.value = row
         // Workouts & GPS test mode: one session-end summary tagged .workouts (the lastSessionSummary readout
         // source) carrying the captured HR window size, the duration, and the accepted GPS point count (the

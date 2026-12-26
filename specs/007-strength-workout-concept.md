@@ -1,0 +1,97 @@
+# Strength workouts in the live tracker
+
+Proposed follow-up to [007](007-workout-tracker.md) for Android. The [screen sketches](../docs/strength-workout-sketches.html) use fictional data. The goal is to start once, work through the exercises, and finish with one workout in history.
+
+## What exists today
+
+[StartWorkoutSheet](../android/app/src/main/java/com/noop/ui/WorkoutStart.kt) starts the live tracker from Workout or Live. [LiveWorkoutScreen](../android/app/src/main/java/com/noop/ui/LiveWorkoutScreen.kt) already has elapsed time, live HR and the user's zone calculation. [StrengthPlans](../android/app/src/main/java/com/noop/ui/StrengthPlans.kt) opens a separate dialog. [LiftPlanStore](../android/app/src/main/java/com/noop/data/LiftPlanStore.kt) snapshots an ordered template, appends actual sets to a local draft and saves them transactionally. The [import contract](../docs/WORKOUT_ALPHA_IMPORT.md) keeps imported sessions in Strength history.
+
+The two paths have different save rules. The live tracker can discard a short or unsampled session, while Lift Log can save actual sets without a strap. A combined workout must preserve those sets even when live metrics are unavailable. Keep recorded history and imported history accessible from Workout.
+
+## Proposed interaction
+
+**SW-01 · Start.** Select Strength in the existing picker. Offer **No plan** and **Choose plan**, then select one workout such as Upper A. Show the exercise count and a single Start action. No plan opens an empty workout with Add exercise. Starting from a template opens the same screen. Resume an existing session before offering a new one. Use the existing sport identity for Strength. Leave other activities on their current paths.
+
+**SW-02 · Move between exercises.** Swipe horizontally through one full-width exercise at a time. Show the current position, previous and next controls, and a tappable exercise list. Scroll sets vertically inside each page. Preserve edits, scroll position and the running rest timer across page changes. Add, remove or reorder exercises in the session. Use stable IDs so repeated exercises retain their own sets.
+
+**SW-03 · Log sets.** Expand the template's set count into editable rows. Show warm-ups first, then numbered working sets. Each row has load, reps and a completion control. Show the planned rep range separately. Add, remove, reorder, edit or undo a set during the workout. Allow manually defined warm-up rows in the template and in the current session. A pending row is a draft. Only explicitly completed rows become performance history. Confirm removal of completed work. Changes during training apply to the current session. Edit the template separately for future sessions.
+
+**Logging layout · Option B.** Stack open rows vertically with a narrow set label, inline weight and reps, and a trailing completion control. Use **W** for warm-ups and numbers for working sets. Show values together, for example **60 kg × 8 reps**, with smaller unit labels. Keep weight and reps independently editable. Use an underlined entry prompt for missing values. Use the screen background throughout, with spacing between rows and no column headings or individual cell fills. Only the small, thin mint check at the end of a completed row changes color. Use a neutral open circle for pending sets. Both states have a 48 dp touch target and accessible labels for the set, action and completion state. Announce W as “Warm-up.” Allow wrapping at larger text sizes.
+
+**SW-04 · Prefill weight.** For a working set, use the corresponding completed working set from the most recent prior workout for that exercise. If the ordinal is missing, use the last valid working load from that workout. Include eligible imported history. Show the previous date and source, and keep the planned target visible separately. With no prior load, use the explicit template target or leave the field blank. Warm-ups use their own targets. Preserve explicit edits, distinguish zero from missing, and honor the selected unit using the existing conversion path. Match by verified exercise identity, with explicit aliases for renamed or imported movements. Never transfer a load between alternatives by similarity.
+
+**SW-05 · Rest.** Completing a set starts one countdown. Resolve duration in this order.
+
+1. A one-time adjustment for the current rest.
+2. The individual exercise override, including an explicit Off.
+3. The user's Light, Medium or Heavy category duration.
+4. The user's general rest duration for an unclassified exercise.
+
+Categories are user-assigned. An existing template rest value is the initial override for that exercise in that template. Show the effective duration and its source. Allow a current-rest adjustment, skip and restart. A new completion replaces the previous countdown. Undo cancels the rest started by that set. An edit or restored screen does not start another timer. Rest runs independently of the workout pause control. Restore from a deadline after backgrounding or restart. Show an end cue once, with sound or vibration subject to user settings. Keep the timer visible while changing exercises. Background alerts require a separate delivery decision.
+
+**SW-06 · Alternatives.** Attach an ordered list of alternatives to each template exercise. Open the list from the active exercise and select a substitute for this session. Keep the planned exercise visible as context and resolve the substitute's own history, load and rest. Before any completed set, replace the exercise in place. After a completed set, retain the original work and move only the remaining rows to a separate entry for the substitute. Never relabel completed sets.
+
+**SW-07 · Notes.** Provide a workout note, an exercise note for this session and a reusable exercise cue. Let users pin or unpin a cue explicitly. Show the previous session note beside the previous performance. Preserve historical notes when the reusable cue changes. Reuse existing session, set and imported exercise note fields where their meaning matches.
+
+**SW-08 · History.** From an exercise, open its dated sessions with source, completed sets, weights, reps, warm-ups and notes. From Workout, open the complete session in performed order, including substitutions and notes. Support imported and native sessions, with a direct route between exercise history and the full workout. Return to the same draft and exercise after inspection. Use existing metric explanations for displayed statistics.
+
+**SW-09 · Heart rate.** Place a compact HR readout in the upper-right header beside elapsed time. Show bpm, a numbered zone and its existing zone color. Use the current live source and profile zone model. When the signal is stale or unavailable, show its state and clear the current zone. Keep logging usable without a strap. At larger text sizes let the header wrap. Use Palette, Metrics, existing typography and 48 dp targets. Keep the timer and the active set accessible above the keyboard.
+
+**SW-10 · Finish and recover.** Preview completed sets and pending rows before finishing. Save completed work once. If no sets were completed, offer the existing live-only finish path when eligible, or discard. Keep the draft recoverable on failure. Confirm discard and clear the associated timer. Resume after navigation, rotation or process death with the same exercise, pending edits, completed sets and rest state.
+
+**SW-11 · Offline exercise library.** Bundle a pinned, text-only snapshot of [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) as a read-only Android asset. Use the [combined JSON](https://github.com/yuhonas/free-exercise-db/blob/main/dist/exercises.json) under the [Unlicense](https://github.com/yuhonas/free-exercise-db/blob/main/README.md). Record the upstream revision, source, license and integrity checksum. Include exercise IDs, names, written instructions, primary and secondary muscles, and equipment. Exclude images, image paths, videos and remote requests. Validate the snapshot before packaging. The catalog itself requires no database migration.
+
+Reuse one picker for plan editing, adding exercises during a workout and choosing alternatives. Search by name and filter by muscle or equipment. Show existing local, imported and custom exercises alongside catalog results and retain custom entry. Open written instructions from the picker and active exercise, then return to the same selection or draft. Keep catalog names and instructions in their supplied language, with localized app controls. Preserve stable catalog identity and use explicit user-confirmed links for imported or renamed exercises. Never merge histories by similar names. If the asset cannot load, keep local search, custom entry and logging usable.
+
+## Implementation sequence
+
+1. **Resolve session ownership.** Trace the active tracker, Lift Log draft, history projection, backup and weekly goal counting. Propose a single stable session identity and an idempotent finish operation. Reuse the existing tracker for live metrics and Lift Log for sets. If both records exist, link explicitly and show one workout. Never infer identity from timestamps. Decide whether a qualifying strength-only session counts toward weekly goals before changing that contract.
+2. **Build the shared start and logging flow.** Reuse the existing start sheet and template snapshot. Introduce the exercise pager, set rows and compact HR header. Route both launch points through the same active session. Keep a versioned recovery path for existing drafts.
+3. **Add the offline picker, history and defaults.** Validate the catalog and reuse the picker across all three entry points. Resolve prior sets once per exercise from the scoped history. Test imported units, exercise aliases and partial sessions. Add notes, alternatives and warm-ups. Reuse existing fields first. Review any persistent additions for Room/GRDB parity, additive migration, backup and restoration before implementation.
+4. **Add rest and validate.** Use a single clock and one active timer. Test category and exercise precedence, recreation, expiry, repeated completion and undo. Validate the combined session on a physical strap and the offline flow in seeded Demo.
+
+## Acceptance checks
+
+| ID | Evidence required |
+|---|---|
+| SW-01, SW-02 | From both launch points, start with and without a plan. Swipe in both directions, use accessible controls and restore the active page after rotation. Verify existing non-strength starts. |
+| SW-03, SW-04 | Start a three-set template with one warm-up. Verify W, inline units, independent edits and the trailing check as the only completion color. Check 48 dp controls and TalkBack state before and after undo. Verify prior per-set weights from a native and a German Alpha Progression import, including missing loads and explicit edits. Check the original template after finish. |
+| SW-05 | With a controlled clock, test all three categories, exercise override, Off, one-time adjustment, skip, undo, background and restart. Check that the workout clock continues and the cue fires at most once. |
+| SW-06, SW-07 | Substitute before and after a completed set. Verify separate histories, independent loads, and pinned versus session-only notes after restart. |
+| SW-08, SW-10 | Verify history after plan deletion, interrupted save, repeated finish and discard. Confirm exactly one visible workout and the approved goal-counting behavior. Exercise the no-HR and short-session paths. |
+| SW-09 | Check zone transitions and signal loss on a paired WHOOP. Inspect both themes, large text, TalkBack, keyboard and focus in Demo. |
+| SW-11 | In airplane mode, search and filter the bundled catalog, open instructions and select an exercise from each entry point. Check custom entries, imported history, distinct same-name exercises, and recovery from an unreadable catalog. Verify the pinned source and license, absence of media and remote requests, and record the actual APK size delta for both debug flavors. |
+
+Use the [development workflow](../docs/DEVELOPMENT.md) for focused checks, independent review, full Android regression, both debug builds and recorded evidence. Any shared data changes require migration, backup and parity verification.
+
+## Exercise library and future work
+
+Alpha Progression's [usage terms](https://alphaprogression.com/en/terms-of-service) grant private use of protected content. The [Alpha Progression guide](https://alphaprogression.com/en/blog/alpha-progression-guide) informs interaction patterns only. The current library uses Free Exercise DB text under SW-11. Demonstrations are future work subject to verified redistribution rights and license compatibility.
+
+**Future research.** A synchronized HR chart could align recorded samples and zone bands with exercise and set intervals. First establish reliable timestamps, clock alignment, pause handling, signal quality and explicit gaps. A completion tap alone cannot establish when a set started. Treat HR-based progression advice as a separate research question. Require evidence that HR adds predictive value over completed load, reps and perceived effort across varied sessions and users. Validate against independent outcomes before proposing any recommendations. This concept includes live HR display only.
+
+## Implementation evidence
+
+The Android feature checkout uses Room 45 and 46 with matching GRDB migrations 51 and 52. Completed lift records carry the optional workout key and strength details. The existing installation-local draft stores pending edits. The weekly goal reads the saved workout history.
+
+| Criterion | Evidence and remaining work |
+| --- | --- |
+| SW-01 | Strength start offers a plan, freehand entry and draft resume. Both launch points need device verification. |
+| SW-02 | The horizontal pager uses stable exercise IDs. Page and set edits need rotation and accessibility checks. |
+| SW-03 | Option B rows support warm-ups, edits, completion and removal. Verify touch targets, wrapping and TalkBack. |
+| SW-04 | Previous-load lookup uses exact names and catalog IDs. Explicit links passed the store test. Imported unit conversion and changes of display units need verification. |
+| SW-05 | The draft stores a rest deadline and originating row. Exercise and category settings, adjustment, restart and skip are implemented. Verify the end cue and settings across restart. |
+| SW-06 | Substitution retains completed work and moves pending rows. Verify identity and independent defaults. |
+| SW-07 | Workout and exercise notes are saved. Pinned cues and explicit history links passed the store test. |
+| SW-08 | Exercise history opens full sessions. Verify linked history navigation and imported notes. |
+| SW-09 | The live header uses the current BPM and profile zone. Verify signal freshness and layout on a paired device. |
+| SW-10 | The JVM tests reopen the database and draft preferences, recover a warm-up, pending load and rest deadline, and finish twice. One linked workout counts once. The lift-only test saves sets without a workout row. Verify app process death and backup restoration. |
+| SW-11 | The offline asset is packaged in both debug flavors. Verify picker behavior in airplane mode, explicit aliases, localization and accessibility. |
+
+### Exercise catalog
+
+The [pinned Free Exercise DB revision](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1) supplies [dist/exercises.json](https://github.com/yuhonas/free-exercise-db/blob/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/dist/exercises.json) under the [Unlicense](../docs/free-exercise-db-license.txt). The asset retains only ID, name, instructions, primary and secondary muscles and equipment. Validation found 897 unique IDs and no media references. Iron Cross and Side Jackknife have empty instruction lists upstream.
+
+The 751,696-byte asset has SHA-256 AD9FE4F0CABFF6F17C1858B1AD0228E75D5B52B557DE8D578E70F84930BE36A8. The final paired debug builds measured a 67-byte increase in each signed APK. Full measured 37,598,035 bytes without the asset and 37,598,102 with it. Demo measured 37,592,783 bytes without it and 37,592,850 with it. The compressed payload grew by 206,706 bytes in each APK. An earlier build measured a 206,824-byte increase. The signed file size depends on packaging overhead, so the compressed entry is the more stable measure.
+
+The Full debug JVM suite ran 6,810 tests with 6,804 passed, six skipped and zero failures on Microsoft JDK 17.0.21. Both debug flavors built. The shared schema oracle copies matched byte for byte. The emulator stopped at the first-run personal acknowledgments. A physical phone and paired strap were unavailable. Independent review, Swift execution and a backup round trip remain open.

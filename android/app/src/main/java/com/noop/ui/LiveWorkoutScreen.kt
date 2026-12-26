@@ -113,6 +113,11 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
         pausedDurationMs = w.pausedDurationMs, nowMs = nowMs,
     )
 
+    if (w.strengthDraftId != null) {
+        StrengthLive(vm, w, elapsedClock(elapsedS), bpm, zone, nowMs)
+        return
+    }
+
     // A scenic Effort-tinted backdrop behind the whole in-exercise screen — the live workout reads as
     // an Effort-world hero, not a flat panel.
     Box(modifier = Modifier.fillMaxSize().background(Palette.surfaceBase)) {

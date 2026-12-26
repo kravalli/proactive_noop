@@ -14,6 +14,7 @@ This roadmap orders the feature specifications so shared contracts land before d
 | 4B | [Health overview](../specs/005-health-overview.md) | 1–3 | Sleep, Stress and Hydration grouped with existing details preserved |
 | 4C | [Trends](../specs/006-trends.md) | 1–3; supported metric series | Existing supported series are charted accessibly without formula changes |
 | 4D | [Workout tracker](../specs/007-workout-tracker.md) | 1–3; parity audit | History-first entry and supported recording behavior verified |
+| 4D follow-up | [Strength workouts](../specs/007-strength-workout-concept.md) | 007 tracker and strength plans | Android implementation in progress. Verify live logging, recovery and offline exercise selection. |
 | 5 | [Goal tracking](../specs/008-goal-tracking.md) | 1–3, Health/Trends context; goal semantics decision | End-to-end local goal flow and persistence pass; only then expose Goals tab |
 | 6 | [Daily recommendations](../specs/009-daily-recommendations.md) | 1, 3, 4A; verified local data | Deterministic, explainable, offline recommendations pass fixture and missing-data tests |
 | 7 | [Intelligent notifications](../specs/010-intelligent-notifications.md) | 1–2; 5 and/or 6, depending on category; notification policy decision | Optional local notifications are deduplicated and existing alarms remain unchanged |
