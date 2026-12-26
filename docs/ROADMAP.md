@@ -18,6 +18,7 @@ This roadmap orders the feature specifications so shared contracts land before d
 | 5 | [Goal tracking](../specs/008-goal-tracking.md) | 1–3, Health/Trends context; goal semantics decision | End-to-end local goal flow and persistence pass; only then expose Goals tab |
 | 6 | [Daily recommendations](../specs/009-daily-recommendations.md) | 1, 3, 4A; verified local data | Deterministic, explainable, offline recommendations pass fixture and missing-data tests |
 | 7 | [Intelligent notifications](../specs/010-intelligent-notifications.md) | 1–2; 5 and/or 6, depending on category; notification policy decision | Optional local notifications are deduplicated and existing alarms remain unchanged |
+| 8 | [Design refinement](../specs/011-design-refinement.md) | Integrated Android redesign | Shared visual roles and accessible controls verified |
 
 Features 4A–4D can be implemented independently after their shared foundations. Goal tracking does not block the initial four primary destinations. Recommendations can begin without goals; goal inputs can be added later only through an explicit rule decision. Notifications may cover goal events, recommendations or both, after each source feature is ready.
 
@@ -46,6 +47,11 @@ Document rule IDs, input requirements, freshness policy, rationale, and behavior
 
 ### M7 — Notifications
 Decide categories, opt-in, quiet hours, privacy, deduplication and freshness gates. Integrate with existing notification infrastructure only after regression tests and device validation.
+
+### M8 — Visual consistency
+
+Apply [Feature 011](../specs/011-design-refinement.md) after the integrated redesign. Follow with primary screen polish,
+secondary screen polish and final visual QA as separate features.
 
 ## Change and verification gates
 

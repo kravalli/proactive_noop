@@ -142,6 +142,7 @@ fun NoopButton(
         .alpha(opacity)
         .let { if (fullWidth) it.fillMaxWidth() else it }
         .sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
+        .then(if (enabled && kind == NoopButtonKind.Primary) Modifier.tealEdge() else Modifier)
         .clip(shape)
 
     if (appearance.fill != null) box = box.background(appearance.fill, shape)

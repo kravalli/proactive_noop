@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -91,6 +92,17 @@ object Palette {
     /** Choose readable text for the active user-selected accent, including custom colors. */
     val textOnAccent: Color
         get() = if (accent.luminance() > 0.179f) Color.Black else Color.White
+    /** Accent text on a card, including a card made transparent by the user's surface preference. */
+    val accentTextOnRaised: Color
+        get() {
+            val foreground = accent
+            val luminance = foreground.luminance()
+            val readable = listOf(surfaceRaised, surfaceBase).all { surface ->
+                val background = surface.luminance()
+                (maxOf(luminance, background) + 0.05f) / (minOf(luminance, background) + 0.05f) >= 4.5f
+            }
+            return if (readable) foreground else textPrimary
+        }
     val accentHover get() = when (AccentPrefs.color) {
         AccentColor.MINT -> active.accentHover
         AccentColor.WHOOP_BLUE -> if (isLight) Color(0xFF3A6FC0) else Color(0xFF8FBEEC)
@@ -151,6 +163,23 @@ object Palette {
     val statusCriticalText get() = active.statusCriticalText
 
     // Per-metric accents (Classic = purple HRV, red risk).
+    fun onTint(tint: Color, fill: Color = tint.copy(alpha = 0.14f)): Color {
+        val background = fill.compositeOver(surfaceRaised).luminance()
+        val foreground = tint.luminance()
+        val contrast = (maxOf(foreground, background) + 0.05f) / (minOf(foreground, background) + 0.05f)
+        return if (contrast >= 4.5f) tint else textPrimary
+    }
+
+    @Composable
+    fun accentTextHalo(): androidx.compose.ui.graphics.Shadow? = if (tealHalo(accent) == Color.Transparent) null else androidx.compose.ui.graphics.Shadow(
+            color = accent.copy(alpha = 0.06f),
+            blurRadius = with(androidx.compose.ui.platform.LocalDensity.current) { Metrics.textHaloRadius.toPx() },
+        )
+
+    val hrv get() = if (isClassic) classic.metricPurple else active.accent
+    fun tealHalo(color: Color): Color =
+        if (!isLight && color == active.accent) color.copy(alpha = 0.10f) else Color.Transparent
+
     val metricCyan get() = if (isClassic) classic.metricCyan else active.metricCyan
     val metricPurple get() = if (isClassic) classic.metricPurple else active.metricPurple
     val metricAmber get() = if (isClassic) classic.metricAmber else active.metricAmber
@@ -403,7 +432,9 @@ object StrandAlpha {
 object Metrics {
     /** Minimum interactive target for controls that should remain easy to reach. */
     val minTouchTarget = 48.dp
-    val actionRadius = 14.dp
+    val haloRadius = 4.dp
+    val textHaloRadius = 2.dp
+    val actionRadius = 10.dp
     val actionTracking = 0.2.sp
     val space2 = 2.dp
     val space4 = 4.dp
@@ -416,11 +447,12 @@ object Metrics {
     val space18 = 18.dp
     val space24 = 24.dp
     val sourceBadgeHeight = 18.dp
-    val cardRadius = 18.dp   // Bevel continuous radius (18–22dp)
+    val cardRadius = 12.dp
     val cornerXs = 2.dp
     val cornerSm = 12.dp
     val cornerBadge = 6.dp
     val cornerPill = 50.dp
+    val todayGaugeDiameter = 88.dp
     val cardPadding = 16.dp
     val gap = 12.dp           // gap between cards
     val sectionGap = 28.dp    // gap between sections

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.runtime.getValue
@@ -50,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +62,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
+import com.noop.BuildConfig
 import com.noop.analytics.WeeklyDigestEngine
+import com.noop.analytics.WeeklyMetric
+import com.noop.analytics.WeeklyMetricSummary
 import com.noop.data.DailyMetric
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -72,9 +75,10 @@ import kotlin.math.roundToInt
 private val LIQUID_HERO_RADIUS: Dp = 26.dp
 
 @Composable
-fun TrendsScreen(vm: AppViewModel) {
+fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
     // Reactive cache (oldest → newest) as the immediate backing.
     val reactiveDays by vm.recentDays.collectAsStateWithLifecycle()
+    val live by vm.live.collectAsStateWithLifecycle()
 
     // Full history loaded once for the long (1Y / ALL) ranges; falls back to the flow
     // until it lands so the screen is populated on first frame when any data exists.
@@ -162,7 +166,15 @@ fun TrendsScreen(vm: AppViewModel) {
 
     LazyScreenScaffold(
         title = stringResource(R.string.nav_trends),
-        subtitle = stringResource(R.string.trends_subtitle),
+        subtitle = listOf(
+            today.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                .withLocale(LocalConfiguration.current.locales[0])),
+            period?.let { stringResource(R.string.trends_period_days, it) }
+                ?: stringResource(R.string.trends_all_history),
+        ).joinToString(" · "),
+        topPadding = Metrics.space12,
+        rowSpacing = Metrics.space8,
+        horizontalPadding = Metrics.space16,
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the theme canvas behind the header + top rows, full-bleed via the scaffold's topBackground
         // plumbing. Static (LiquidSkyStatic, inside the helper) — never an animated sky behind a scrolling
@@ -173,6 +185,14 @@ fun TrendsScreen(vm: AppViewModel) {
         fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
     ) {
         item {
+            Text(
+                listOfNotNull(
+                    stringResource(R.string.trends_demo_source).takeIf { BuildConfig.ENABLE_DEMO },
+                    stringResource(if (live.connected) R.string.health_overview_connected else R.string.health_overview_offline),
+                ).joinToString(" · "),
+                style = NoopType.caption,
+                color = Palette.textSecondary,
+            )
             DailyTrendSelector(metric, { metric = it }, period, { period = it })
         }
         item {
@@ -181,7 +201,7 @@ fun TrendsScreen(vm: AppViewModel) {
                 DailyTrendMetric.Charge -> stringResource(R.string.trends_score_unit) to Palette.chargeColor
                 DailyTrendMetric.Effort -> "/${UnitFormatter.effortScaleMax(effortScale)}" to Palette.effortColor
                 DailyTrendMetric.Rest -> stringResource(R.string.trends_score_unit) to Palette.restColor
-                DailyTrendMetric.Hrv -> "ms" to Palette.metricPurple
+                DailyTrendMetric.Hrv -> "ms" to Palette.hrv
                 DailyTrendMetric.RestingHr -> "bpm" to Palette.metricRose
             }
             key(activeDevice, metric, period) {
@@ -194,6 +214,14 @@ fun TrendsScreen(vm: AppViewModel) {
                     activeDevice = activeDevice,
                     loading = if (isRest) rest == null else !historyLoaded && !historyFailed && chart.points.isEmpty(),
                     failed = if (isRest) rest?.isFailure == true else historyFailed && chart.points.isEmpty(),
+                    onOpenDetail = { onOpenMetric(metric.detailKey) },
+                    explanationMetric = when (metric) {
+                        DailyTrendMetric.Charge -> MetricId.Recovery
+                        DailyTrendMetric.Effort -> MetricId.Effort
+                        DailyTrendMetric.Rest -> MetricId.RestScore
+                        DailyTrendMetric.Hrv -> MetricId.Hrv
+                        DailyTrendMetric.RestingHr -> MetricId.RestingHr
+                    },
                 )
             }
         }
@@ -209,6 +237,8 @@ fun TrendsScreen(vm: AppViewModel) {
                     stringResource(R.string.trends_recovery_history_daily),
                     stringResource(R.string.trends_score_unit), history, Palette.chargeColor,
                     bar = true, format = { it.roundToInt().toString() }, activeDevice = activeDevice,
+                    onOpenDetail = { onOpenMetric(DailyTrendMetric.Charge.detailKey) },
+                    explanationMetric = MetricId.Recovery,
                 )
             }
         }
@@ -276,6 +306,7 @@ private fun WeeklyDigestNav(
     val scope = rememberCoroutineScope()
     val hostView = LocalView.current
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    var detail by remember(anchorDay) { mutableStateOf<WeeklyMetricSummary?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         WeekNavBar(weekOffset = weekOffset, minWeekOffset = minWeekOffset, onStep = onStep)
@@ -286,7 +317,7 @@ private fun WeeklyDigestNav(
             )
         } else {
             Box(modifier = Modifier.onGloballyPositioned { cardBounds = it.boundsInRoot() }) {
-                NoopCard { WeeklyDigestContent(digest = digest, compact = true) }
+                NoopCard { WeeklyDigestContent(digest = digest, compact = true, onMetricClick = { detail = it }) }
             }
             NoopButton(
                 text = "Share recap",
@@ -299,6 +330,26 @@ private fun WeeklyDigestNav(
                 },
             )
         }
+    }
+    detail?.let { summary ->
+        val effortScale = UnitPrefs.effortScale(context)
+        val hasReading = summary.thisWeek.n > 0
+        MetricReadingDetail(
+            weeklyExplanationMetric(summary.metric),
+            MetricExplanationContext(
+                value = DisplayText.Dynamic(meanText(summary, effortScale)).takeIf { hasReading },
+                unit = if (summary.metric == WeeklyMetric.EFFORT) {
+                    DisplayText.Dynamic("/${UnitFormatter.effortScaleMax(effortScale)}")
+                } else null,
+                period = DisplayText.Dynamic("${digest.weekStart} – ${digest.weekEnd}"),
+                method = MetricMethod.Calculated.takeIf { hasReading },
+                methodDetail = DisplayText.Resource(
+                    R.string.metric_explanation_weekly_mean, listOf(summary.thisWeek.n),
+                ).takeIf { hasReading },
+                availability = if (hasReading) MetricAvailability.Available else MetricAvailability.Missing,
+            ),
+            onDismiss = { detail = null },
+        )
     }
 }
 
@@ -753,7 +804,7 @@ internal fun TrendHostCard(card: HostedCard, days: List<DailyMetric>, effortScal
     when (card) {
         HostedCard.TREND_HRV -> MetricTrendCard(
             title = stringResource(R.string.trends_hrv_full), unit = "ms",
-            color = Palette.metricPurple,
+            color = Palette.hrv,
             higherIsBetter = true,
             resolved = remember(days) { resolveMetric(days, range) { it.avgHrv } },
             fmt = { "${it.roundToInt()}" },

@@ -14,7 +14,7 @@ import org.robolectric.RuntimeEnvironment
 class DesignFoundationTokensTest {
     @Test
     fun `dark and light themes retain mint accent and distinct surfaces`() {
-        assertEquals(Color(0xFF69DDB8), DarkTokens.accent)
+        assertEquals(Color(0xFF27B09A), DarkTokens.accent)
         assertEquals(Color(0xFF149A78), LightTokens.accent)
         assertNotEquals(DarkTokens.surfaceBase, LightTokens.surfaceBase)
         assertNotEquals(DarkTokens.textPrimary, LightTokens.textPrimary)
@@ -35,10 +35,14 @@ class DesignFoundationTokensTest {
                 for (accent in AccentColor.entries) {
                     AccentPrefs.setColor(context, accent)
                     assertContrastAtLeast(Palette.textOnAccent, Palette.accent, 4.5f)
+                    assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceRaised, 4.5f)
+                    assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceBase, 4.5f)
                 }
                 AccentPrefs.setCustomHex(context, "#0000FF")
                 AccentPrefs.setColor(context, AccentColor.CUSTOM)
                 assertContrastAtLeast(Palette.textOnAccent, Palette.accent, 4.5f)
+                assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceRaised, 4.5f)
+                assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceBase, 4.5f)
             }
         } finally {
             AccentPrefs.setColor(context, originalAccent)
@@ -49,6 +53,9 @@ class DesignFoundationTokensTest {
 
     @Test
     fun `interactive target and spacing remain tokenized`() {
+        assertEquals(12.dp, Metrics.cardRadius)
+        assertEquals(10.dp, Metrics.actionRadius)
+        assertEquals(1.dp, Metrics.divider)
         assertEquals(48.dp, Metrics.minTouchTarget)
         assertEquals(4.dp, Metrics.space4)
         assertEquals(8.dp, Metrics.space8)

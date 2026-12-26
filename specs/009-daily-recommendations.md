@@ -9,6 +9,14 @@ Offer deterministic, personalized, explainable and offline daily guidance from v
 - As a user, I receive an action relevant to my own available context and can see why it was suggested.
 - As a user, I can tell when evidence is insufficient or stale and receive no misleading recommendation.
 
+## Approved guidance styling
+
+The [approved Today screen](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-8) uses a compact guidance card after daily
+health summaries with a subtle accent edge, approved action, attributed evidence, limitation
+and a detail link. Use the existing eligibility, omission/insufficient-data and historical-date
+rules. Preserve the recommendation evaluator, evidence ownership and existing route semantics.
+Verify the approved card states alongside Feature 004.
+
 ## Functional requirements
 
 - FR-01: Define a versioned deterministic rule set and eligible inputs before implementation; recommendations execute entirely on device.
@@ -117,6 +125,8 @@ Sleep ranks first when both rules match because its action addresses a directly 
 | AC-03 | Test sleep-only, activity-only and both-eligible ranking. Test old main-night data even after a fresh sync, future/incomplete sleep, missing personal need, six baseline nights, absent/mixed provider fields, duplicate disagreement, opposed HRV/RHR flags and equal displayed sleep durations. Assert evidence and limitation content and no misleading item. Compose tests assert card, resolved omission, historical omission and insufficient-state semantics, and detail navigation/back. |
 | AC-04 | Review dependency and schema diffs and trace the call path for disk reads confined to existing owners and no evaluator network, SDK/client, BLE or writes. Compare existing score, sleep and readiness outputs on identical regression fixtures. Run focused JVM tests, then full Android JVM tests and both debug builds per DEVELOPMENT.md. |
 | AC-05 | Seed separate Demo profiles for sleep-only, activity-only, both signals competing for one card, stale, empty or missing, conflicting source/flags and complete no-match. DemoSeeder already creates dated sleep and daily rows and imported-style need; add controlled scenario fixtures with fixed wake times instead of relying on the default seed's wall clock or random distribution. Prove the same eligible output after a cold launch in airplane mode, and an explicit insufficient-data state on empty offline launch. Verify transitions at rollover and after local data changes. Inspect both themes, large text, focus and TalkBack on the emulator. Save evidence under ignored `android/captures/009/`. |
+
+**2026-12-22 acceptance scope:** The product owner waived the TalkBack walkthrough for Feature 009. Both themes, enlarged text, keyboard focus, controlled offline scenarios and the rollover and local-data transitions remain required.
 
 ### Product review before implementation
 

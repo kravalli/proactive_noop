@@ -1,8 +1,9 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-14. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
-define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
-Existing NOOP capabilities remain the baseline for each feature.
+Updated 2026-12-22. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+set acceptance. Existing NOOP capabilities remain the baseline for each feature. This summary records
+the Android final integration on `codex/final-integration` at `6faa1aa3`, with the verification
+follow-ups in its working tree. Earlier feature records below retain their original chronology.
 
 | Feature | Implementation | Validation | Blockers or dependencies | Next step |
 |---|---|---|---|---|
@@ -88,7 +89,7 @@ Fetched and verified `origin/main` at merge commit `ea43096b` ([PR #15](https://
 The validated implementation commit `33428dff` is an ancestor of main.
 The acceptance evidence below is for that implementation. The roadmap has no
 Feature 011. The next unfinished dependency is Feature 003, starting with the
-Today and Health explanation bindings and the feature-wide acceptance checks.
+the HRV detail header action and the feature-wide acceptance checks.
 
 ## 010 acceptance verification on 2026-12-14
 
@@ -771,3 +772,796 @@ On the final working diff, Windows and JDK 17 ran the full `Tools/android/Test.p
 assembled Full and Demo debug APKs. The final seeded Demo run passed the two Goals UI cases,
 four navigation cases and the Android backup round trip. Separate Demo instrumentation launches
 verified persistence across a forced process stop. No physical strap behavior changed.
+
+## Feature 004 baseline and verification plan (2026-12-17)
+
+Base `e23d1749`, Android Today working diff. Baseline inventory from TodayScreen, AppRoot and TodayLayoutPrefs:
+
+- Header: day picker and horizontal day navigation; profile/settings; quick actions; device battery to Devices; sync/status chip, permission-aware rescan, pull-to-sync; Arrange and layout editor; existing wordmark action.
+- Scores: Charge breakdown, scoring guide for each score, Effort and Rest detail routes; carried Charge, pending Rest, calibration and source label; Effort scale and ring/vessel preference.
+- Sections: live session start/resume, active workout, synthesis expansion/readiness, Key Metrics edit/detail/window and Steps calibration, workouts and workout detail, HR window/zoom, recovery vitals, Your Cards customization and metric routes, hydration, stress, sleep, Coupled, gated Coach, cycle tracking and journal, hosted cards, sources, daily guidance and update/status notices. Sections retain saved order, visibility and drag behavior.
+- Navigation: Today cold start, contextual Coach/Insights/More, Health, Workout, Trends, Goals where eligible, existing bottom bar settings.
+- Preserve source resolution, local data ownership, sync/BLE and calculation behavior on both platforms. Feature 003's accepted branch `50b97d45` must integrate before final acceptance.
+
+| Criterion | Planned verification |
+| --- | --- |
+| AC-01 | TodayLaunchLandTest and Demo cold launch. |
+| AC-02 | TodayExplainabilityTest, score and metric tests; inspect actual units, carried date and provenance. |
+| AC-03 | TodayMetricTilesTest and sparse/calibration Demo; check missing readings. |
+| AC-04 | PrimaryNavigationTest and walkthrough Coach/Insights/More. |
+| AC-05 | Seeded Demo offline and historical/empty dates; full regression. |
+| AC-06 | Compare API 34 populated dark capture with approved concept. |
+| AC-07 | TodayLayoutPrefsTest, TodayGaugeStylePrefTest, TodayChargeTapCollapseTest, TodayWorkoutTapTest, StepsTileNavigationTest, effort-scale test and header/card walkthrough. |
+| AC-08 | Demo dark/light, large font and partial/stale/calibration scenarios, guidance gate and chart gaps. |
+
+Full JVM suite, both debug APKs and independent working-diff review are acceptance gates.
+
+### Feature 004 implementation and validation log
+
+Android presentation changes: fresh dashboard order places the Recovery Vitals section (seven-day
+calendar-aligned HRV chart and dated/source-matched vital rows) after the daily scores. Existing
+saved section order and visibility remain authoritative. The daily scores retain the current
+calculation and gauge preference, Charge breakdown and detail routes. The approved visual theme
+uses the shared palette and introduces a Today-only dark halo, with the flat shared default preserved.
+The shared bottom navigation now defaults to fixed visibility while retaining the stored auto-hide,
+overlay, scale and opacity choices. Header dates, scan and device actions, profile, quick actions and
+Coach/Insights/More remain accessible. Existing guidance eligibility and health data owners are reused.
+
+Independent reviewer `/root/review` reviewed the actual uncommitted diff against `e23d1749`.
+Findings on hierarchy, date/source alignment and refresh, non-finite chart observations,
+constant/single readings, explicit provider fallback, large type and score presentation were
+addressed. Final review and visual validation are tracked below.
+
+Feature 003 dependency: `50b97d45` and local `main` share base `e23d1749`. Its accepted
+changes include the Today score label routes, Charge breakdown and metric explanation actions,
+now overlapping the redesigned Today source. Integrate 003 first and reconcile its routing and
+provenance changes with 004, including the shared Docs and AppRoot edits, then run its production
+explanation tests alongside Today. The accepted 003 branch is preserved. Neither feature has
+been committed or merged by this work.
+
+Windows JDK 17 targeted tests: first attempt lacked the local Android SDK path. After setting
+`ANDROID_HOME`, a test started during source authoring and failed on the new chart helper. A
+subsequent Gradle run compiled application and tests but encountered an absent Room schema
+snapshot; regenerated `:app:kspFullDebugKotlin` and `:app:syncRoomSchemaSnapshot` with
+`--no-build-cache --rerun-tasks`. Targeted suite then passed 153 cases, zero failures or skips.
+Full regression initially ran 6810 cases with two failures in the old flat-ring source guard and
+six pre-existing skips. Revised that guard to verify the default flat arc and the explicit
+Today-only halo requested by the approved design. Final verification is recorded below.
+Source hygiene: `python Tools/doc_comment_lint.py` and `git diff --check` passed.
+
+The first complete regression after the halo guard passed was 6,811 tests (six existing skips,
+zero failures or errors), with both debug APKs assembled. The API 34 walkthrough then reproduced
+a real normal-font gauge wrap and a pre-existing inappropriate live-HR claim on an offline
+missing-data day. The revised layout uses an explicit Row for three equal scores at normal
+font size and vertical layout at enlarged sizes, a compact header with explicit connection and
+More actions, and the saved appearance preference remains effective with matte background and
+reserved navigation slot as the new defaults. Unavailable-score copy uses the live wording
+only when Today is selected and the current connection has an HR reading. Normal guidance is
+placed before Coach/Insights after the primary summary, while focused notification guidance
+remains at the top. Added `TodayDashboardLayoutTest` for the one-row regression. The final
+source was reviewed and is being verified again on the final APKs.
+
+Calibration fixture: emulator secondary ephemeral user, isolated Full debug app with no
+measurements, test-only post-onboarding preferences and denied Bluetooth/notification permissions.
+No actual user terms acceptance or existing user data was changed. That temporary emulator user
+was removed automatically when switching to the owner. The first calibration capture revealed
+the gauge wrapping issue and predates the final layout fix.
+
+### Final Feature 004 verification (2026-12-17)
+
+Windows JDK 17 final working diff: the focused JVM suite passed 157 cases with zero
+failures, errors or skips. The full `Tools/android/Test.ps1` regression passed 6,811
+cases with zero failures or errors and six existing skips. `Tools/android/Build.ps1
+-Flavor Both` assembled Full and Demo debug APKs. The final API 34 connected run
+(`PrimaryNavigationTest`, `DailyGuidanceCardTest`, `TodayDashboardLayoutTest`) passed
+all nine cases on `NOOP_Validation_API_34`, `emulator-5554`, with airplane mode on
+and Wi-Fi off. Independent reviewer `/root/review` checked the final actual diff
+against `e23d1749`, including amended layout, calibration and light contrast, and
+reported no outstanding material source findings. Source hygiene and diff checks passed.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Today cold start on seeded Demo and existing launch/navigation checks. |
+| AC-02 | Pass for Today summary; integration pending | Populated scores and vitals show their actual units, carried date and source. History uses a date-aligned seven-day series. Accepted 003 explanation-route integration remains pending. Legacy Effort detail still uses a percent label and HRV detail has a wrapped maximum label at 180%; reconcile these with the detail integration. |
+| AC-03 | Pass | Sparse, stale, empty and calibration captures distinguish unavailable data from measured values. The empty calibration counter shows 0 of 4 nights. History tests cover non-finite readings, missing days and isolated observations. |
+| AC-04 | Pass | Offline Compose navigation plus manual Today entry to Coach, Insights and More. |
+| AC-05 | Pass | Offline seeded Demo, historical dates, sparse synthetic fixture and isolated empty Full app rendered without a network or attached strap. |
+| AC-06 | Pass for local visual validation | Fresh populated dark/light captures show the compact three-score hierarchy, Recovery Vitals chart, guidance and approved theme. Normal-font row and enlarged-font stacking verified. Product design acceptance pending. |
+| AC-07 | Pass for tested controls; integration pending | Existing control inventory reviewed; preference tests and persisted vessel, Classic color, unitless Effort scale, sky, opacity and overlay-nav fixture verified. Manual Charge/Rest/Effort/HRV, Coach/Insights/More, Devices, profile, Customize, quick actions and guidance Sleep entry checks. Active physical strap and conditionally eligible controls remain unexercised; Feature 003 route reconciliation remains pending. |
+| AC-08 | Pass | Dark/light at normal and 180% text; populated, stale, sparse, missing interior HRV observation, isolated point and calibration fixtures. Fresh current-day Demo also showed eligible daily guidance and opened Sleep. |
+
+Ignored visual evidence is under `android/captures/004/`:
+
+- `004-fresh-demo-populated-dark-final.png`, `004-fresh-demo-populated-light-final.png`,
+  `004-fresh-demo-guidance-dark-final.png`, `004-fresh-demo-guidance-light-final.png`.
+- `004-populated-light-180-header-final.png`, `004-populated-light-180-chart-final.png`,
+  `004-populated-dark-180-chart-final.png`.
+- `004-stale-dark-100-final.png`, `004-sparse-dark-100-final.png`,
+  `004-stale-light-100-fixture.png`, `004-gap-light-100-fixture.png`,
+  `004-gap-dark-180-chart-fixture.png`, `004-gap-light-180-chart-fixture.png`.
+- `004-calibration-dark-100-final.png`, `004-calibration-light-100-final.png`,
+  `004-calibration-light-180-final.png`, `004-saved-preferences-variant-final.png`.
+- Route evidence includes `004-charge-breakdown-verified.png`, `004-rest-detail-verified.png`,
+  `004-effort-detail-verified.png`, `004-hrv-route-dark-180-final.png`,
+  `004-coach-route-final.png`, `004-insights-route-final.png`, `004-more-route-final.png`,
+  `004-devices-route-verified.png`, `004-profile-route-verified.png`,
+  `004-customize-route-final.png`, `004-quick-actions-final.png` and
+  `004-guidance-sleep-route-final.png`.
+
+The partial-history fixture used only synthetic Demo rows in a separate ephemeral emulator
+user. It removed three recent days and an interior HRV reading to exercise a genuine gap.
+Gradle connected-test cleanup removed the validation Demo app; it was reinstalled with fresh
+synthetic seed data. The temporary users were removed and emulator network, theme and font
+settings restored. No physical strap was available. BLE, scoring, analytics, persistence and
+Apple implementations have no feature-specific behavioral changes in this Android slice.
+
+Status remains in review until the accepted Feature 003 dependency is integrated and its
+explanation routes reconciled, and the product owner reviews Today. Keep the existing 003
+branch intact. No commit, push or integration merge was performed.
+
+Product owner visually approved the Today redesign. Combined verification is recorded below.
+
+
+### Combined Feature 003/004 integration and verification
+
+The accepted Feature 003 changes from `codex/003-hrv-detail` at `50b97d45` are
+reconciled into the uncommitted Feature 004 working diff against local main
+`e23d1749`. Today hero and vital detail routes use the integrated shared explanation
+sheet. Effort details and explanations respect the selected scale. The HRV statistics
+stack at enlarged text; the existing Charge breakdown and scoring guide remain reachable.
+
+- Windows JDK 17: 203 focused JVM cases passed without failures or skips.
+- Full regression: 6,825 cases, zero failures or errors, six existing skips.
+- Full and Demo debug APKs assembled successfully.
+- API 34 emulator, airplane mode on and Wi-Fi off: all 16 connected cases passed
+  across PrimaryNavigationTest, DailyGuidanceCardTest, TodayDashboardLayoutTest,
+  MetricExplanationSheetTest and MetricExplanationProductionTest.
+- Independent reviewer `/root/review_integration` reviewed the actual combined
+  working diff against `e23d1749` after callback resolution; no material findings.
+- Source hygiene and git diff checks passed.
+
+Manual combined Demo screenshots in ignored `android/captures/004/`:
+`004-combined-dashboard-dark.png`, `004-combined-dashboard-light-final.png`,
+`004-combined-effort-route.png`, `004-combined-effort-explanation.png`,
+`004-combined-hrv-sheet-final.png`, and
+`004-combined-hrv-statistics-large-verified.png`. Inspected the populated dark/light
+dashboard, actual Effort /100 detail and matching explanation, HRV detail
+definition at normal text, and non-clipped stacked minimum/average/maximum
+at 180% text. Rest explanation also opened. The earlier stale, sparse, calibration,
+customization and guidance evidence remains recorded above.
+
+AC-02 and AC-07 explanation integration and local visual checks pass. AC-06
+product visual approval is recorded. AC-07 physical active strap walkthrough
+remains pending (ADB had only the API 34 emulator). Verify connected status and
+battery, sync, active session controls and conditionally eligible live data on a
+paired physical phone/strap before final acceptance; no hardware behavior changed.
+The user requested the next Health screen in a separate chat. Preserve the combined
+working diff and use it as the Health design baseline while the physical check
+remains open. Do not mark Today fully accepted until that check is resolved.
+No commits or pushes were made.
+
+### Feature 005 Health overview — implementation in progress
+
+Working tree: `codex/005-health-overview`, main `e23d1749` plus the uncommitted combined Today baseline. Initial focused Stress JVM verification passed (JDK 17, branch-switch tasks). Both devices were detected by ADB (API 34 emulator and SM-S938B). Independent review identified missing provenance, incomplete state handling and inadequate production-route test coverage. Follow-up implementation is in progress; full regression, APK builds, device validation and independent re-review must be verified before acceptance. No commit or push.
+
+Validation follow-up: Android Studio sync succeeded after independently verifying the Gradle 8.7 source archive and 147 Maven source archives; strict checksums remain enabled. The Full JVM suite passed 6,825 tests with zero failures/errors and six existing skips. Full debug APK assembled and installed on the connected SM-S938B; Health overview opened with real stale/partial readings, strap-connected state, disabled hydration and the Sleep explanation sheet. Independent review identified AC03–AC05 gaps; the latest per-field source matching and large-text changes require a fresh verification run. Demo compilation and final connected acceptance are pending. No commit/push as of this entry.
+
+### Feature 005 final verification · 2026-12-20–21
+
+The approved Electric Precision Health overview is implemented on
+`codex/005-health-overview`, atop the preserved combined 003/004 working baseline
+from `e23d1749`. The Health tab is passive. Sleep and Rest share the existing
+night selection and score logic; individual vital cards use the existing
+reading projection and carry limit, and attribute the source only when the
+field, day and value match a repository resolution. The stress headline uses
+`StressModel` and its scored date; hydration uses the existing store and goal
+with one timestamp. Disabled tracking opens Settings. Health Monitor and the
+other existing details remain reachable. No BLE, analytics, schema or storage
+behavior changed.
+
+| Criterion | Result and evidence |
+|---|---|
+| AC-01 | Pass. Final API 34 production walkthrough opened Sleep, Stress and enabled Hydration and returned to Health with system Back. The connected production test also exercises disabled Hydration → Settings and both vital routes. |
+| AC-02 | Pass. Final captures show Rest 100%, HRV 85 ms, respiratory rate 15.1 rpm, SpO₂ 95%, resting HR 50 bpm and Stress 0.1/3 matching the existing detail screens. Hydration detail and overview agree on 1.2 L of the existing 4.0 L goal; tapping the 500 mL bottle updates the overview to 1.7 L. Health Monitor and Vital Signs opened independently. No live HR is requested by the overview. |
+| AC-03 | Pass. `HealthOverviewLogicTest` verifies exact field/day/value attribution, explicit unknown and unverified SpO₂ context, and stale versus missing states. The production test opened the Sleep duration explanation and checked its definition; direct vital routes retain their existing explanations. The physical German walkthrough opened the same Sleep explanation. |
+| AC-04 | Pass. Restored isolated Demo snapshots exercised full, partial (missing SpO₂), stale (readings older than the existing carry threshold), and empty summaries in the running app. A successful empty hydration log displayed 0.0 L and actual logged totals and goal were shown only when enabled. The focused tests cover manual, imported, mixed and empty sources. Read errors have a distinct state. Offline snapshots with airplane mode and Wi-Fi off passed. |
+| AC-05 | Pass. Reviewed the approved design hierarchy against populated, partial, stale and empty screenshots, light/dark and 180% text. Large text stacks the vitals in one column and presents the Rest value as text; controls remain reachable by scrolling. Accessibility labels and explanation dismissal were verified by the connected tests. |
+
+Final verification on Windows/JDK 17:
+
+- Full JVM suite: 6,829 tests, zero failures or errors, six existing skips;
+  includes all four new `HealthOverviewLogicTest` cases.
+- Full and Demo debug APKs and Demo instrumentation APK assembled; sequential
+  Gradle tasks with one worker were used after the earlier daemon memory pressure.
+- API 34 emulator: 17 connected cases passed across `HealthOverviewProductionTest`,
+  `PrimaryNavigationTest`, `MetricExplanationSheetTest`,
+  `MetricExplanationProductionTest`, `TodayDashboardLayoutTest` and
+  `DailyGuidanceCardTest`. All results are from the final source build.
+- Android Studio sync succeeded after independently verifying all missing source
+  archive checksums against official Gradle/Maven repositories. Strict dependency
+  verification was retained. `doc_comment_lint.py`, `i18n_audit.py --ci e23d1749`
+  and `git diff --check` passed.
+- Independent reviewer `/root/final_review` reviewed the Health-specific working
+  diff against the combined Today checkout, re-reviewed the follow-up fixes,
+  and confirmed the final localized percentage change with no outstanding code
+  findings.
+- Physical SM-S938B debug installation was updated in place. The earlier connected
+  German walkthrough verified the Health overview, real dates, partial readings,
+  disabled hydration, strap-connected status and Sleep explanation. The final
+  APK also installed successfully; the phone disconnected before the final UI
+  recheck. The final source presentation was independently verified on the API 34 emulator, including a final 180% offline recheck on 2026-12-21. The physical Today acceptance walkthrough remains separately open.
+
+Inspected Demo-only captures in ignored `android/captures/005/`:
+`health-final-overview.png`, `health-final-sleep-detail.png`,
+`health-final-hrv-detail.png`, `health-final-stress-detail.png`,
+`health-final-hydration-detail.png`, `health-final-hydration-after-log.png`,
+`health-final-monitor-detail.png`, `health-final-vitals-detail.png`,
+`health-dark-partial.png`, `health-dark-stale.png`, `health-dark-empty.png`,
+`health-light-populated-enabled.png`, `health-light-offline-partial.png`,
+`health-light-offline-empty.png`, `health-light-180-percent.png`,
+`health-light-180-percent-scroll.png`, `health-dark-offline-180.png` and
+`health-dark-offline-180-scroll.png`. The original Demo database and preferences
+were restored after the fixture walkthroughs, including the hydration log test.
+
+Feature 005 AC-01–AC-05 passed. Local acceptance is recorded for the Android Health redesign; integration is on the feature branch with its preserved 003/004 dependency baseline. Manual TalkBack speech was not repeated; the connected focus-restoration and accessible-label checks passed. The original Today physical gate remains open.
+
+## 007 approved Workout redesign on 2026-12-21 (in progress)
+
+Checkout `codex/007-workout-tracker`, base `0a404cc2` (accepted Health overview).
+The approved seven-screen Figma flow and Feature 007 specification govern this
+Android presentation update. Existing storage, parser, analytics and recording
+owners remain in use. No commits or pushes are authorized.
+
+| Criterion | Verification planned | Current result |
+|---|---|---|
+| AC-01 | Production Demo Workout landing, primary start and history controls | Pending |
+| AC-02 | Manual add, import/history, plan entry and existing active route | Pending |
+| AC-03 | Existing live availability labels, unavailable values in recorder | Pending |
+| AC-04 | Active persistence, clock, edit and end/discard checks | Pending |
+| AC-05 | Supported strap validation if recording behavior changes; live visual walkthrough | Pending |
+| AC-06 | Alpha fixture parser and persisted import tests, Demo import walkthrough | Pending |
+| AC-07 | Preview, repeat import, cancel and atomic save tests and walkthrough | Pending |
+| AC-08 | Plan store tests, Demo multi-template create/edit/reorder/restart | Pending |
+| AC-09 | Plan store tests, actual set logging, finish, discard and saved details | Pending |
+| AC-10 | Seven approved screen captures, dark/light and expanded-text walkthrough, reviewer and user approval | Pending |
+
+Verification runner: ignored `android/captures/007/verify.ps1`. The first run
+failed before build because SDK location was missing; configured the installed
+SDK with `ANDROID_HOME`. The second run failed compilation (local suspend
+`run` shadowed the intended inline block and a layout import was missing).
+Both compilation issues were corrected and the runner restarted. Independent
+reviewer `review007` checked the initial working diff, reporting draft-loading,
+set-order, progress, accessibility, localization and visual-flow gaps. Final
+review and visual approval are pending.
+
+### Final implementation and review evidence
+
+The revised Android Workout hub, full-screen strength plan routes, template and
+active-set cards, completed-set detail, compact recorded-activity rows, imported
+strength preview cards and bounded live Effort ring use the existing shared
+Palette and Metrics. The final review by `review007` against the working diff
+from `0a404cc2` confirmed no outstanding blocking source findings. Navigation,
+source labels, draft loading, set order, selected semantics, planned-set counts
+and localized labels were corrected during review. All eight translated
+resource files contain the new keys and matching format placeholders.
+
+Final sequential run `android/captures/007/validation-20261221-095116.csv`
+on Windows with JDK 17 and Android SDK 35: focused JVM, full JVM, both debug
+APKs and five connected tests all exited zero. Full JVM results: 6,829 cases,
+zero failures/errors and six existing skips. API 34 AVD `emulator-5554`,
+`NOOP_Validation_API_34`, 1080 × 2400 pixels, density 420. The connected run
+includes `PrimaryNavigationTest` and `WorkoutRecorderProductionTest`. The latter
+started a test-only unpaired Demo recorder and checked missing HR/effort, GPS off,
+pause/resume and confirmed discard. No actual strap was connected. The preceding
+run reached both builds and failed only on a test selector matching two Delete
+buttons; the final run correctly scoped the confirmation. Source hygiene and
+`git diff --check` passed.
+
+The `android/captures/007/final/` folder contains the seven dark-mode screen
+captures with standard font scale, including a test-only live activity screenshot:
+`01-hub.png`, `02-plans.png`, `03-plan-overview.png`, `04-template-editor.png`,
+`05-strength-log.png`, `06-live-activity.png`, `07-saved-strength.png`.
+`seven-screens.png` combines them for visual review. The live capture intentionally
+shows unavailable readings; there is no attached sensor or simulated HR.
+`08-hub-light.png` and `09-hub-light-large.png` document the light hub and 130%
+text. `10-import-preview.png`, `11-imported-detail.png`, and
+`12-repeat-preview.png` capture the offline import evidence. Test-only Demo
+post-onboarding preferences were seeded after installing the APK. No actual user
+terms acceptance or personal data was changed. Airplane mode and Wi-Fi-off were
+used during the Alpha fixture walkthrough and the previous emulator network
+settings were restored afterward.
+
+| Criterion | Result | Current evidence |
+|---|---|---|
+| AC-01 | Pass | Workout hub with Start Upper A, Plans, disconnected activity action, Add and history; dark/light/130% screenshots. |
+| AC-02 | Pass for observed paths | Existing manual action, activity detail/history filters, source-specific import and plan routes retained. Existing JVM edit and active persistence tests pass. |
+| AC-03 | Pass for unpaired scenario | Production recorder test and live capture explicitly show absent HR, effort, GPS-off and sensor readings. Real sensor loss/recovery pending. |
+| AC-04 | Pass for tested lifecycle | JVM persistence/clock checks, connected pause/resume and confirmed discard, manual strength finish and discard walkthrough. |
+| AC-05 | Pending hardware evidence | Prior tracker slice hardware validation recorded above. Final redesign did not change recorder state owners or BLE. Current live presentation has not been exercised on an attached strap. |
+| AC-06 | Pass for parser/store and import walkthrough | Verified local synthetic fixture SHA-256 `271e8416e51a6cbd187a49095f2c1aec2b6101cc4b9252cdaa7c143e22b49ee4`; offline import of two sessions and five sets, duplicate same-minute sessions preserved; custom exercise and reps inspected. |
+| AC-07 | Pass | Preview and cancel, confirmed offline import and repeat preview (zero additions, two duplicates); parser and transactional store tests passed. |
+| AC-08 | Pass for observed paths | UI created Upper Lower with Upper A and Lower A, two exercises in Upper A, moved template order and restored it; plan reopened after restart; store tests cover persistence, edits and deletion. |
+| AC-09 | Pass for observed paths | Upper A targets 8 × 60 kg and 10 × 45 kg; actual sets 7 × 57.5 kg and 9 × 42.5 kg, saved one session, reopened after restart; new draft discarded without another completion. |
+| AC-10 | Pending visual approval and hardware | Seven screen captures plus light/130% hub. Source histories use distinct groups and existing filter controls remain visible, so the hub is taller than the illustrative Figma flow. The unpaired live screenshot cannot show populated HR/effort or GPS. The follow-up below records all seven 130% screens; real strap states remain unverified. Figma MCP Starter limit prevented retrieving six individual design nodes; the checked-in approved specification and shared design reference were used. |
+
+Status: implemented and reviewed for visual approval. Acceptance remains pending
+user review and the outstanding acceptance evidence. The branch is uncommitted
+and no push was performed.
+
+Localization follow-up: the i18n audit identified the activity date/duration
+separator as a newly hardcoded UI string. Moved the identical format to a
+resource in all nine locale files. `python Tools/i18n_audit.py --ci HEAD`
+then exited zero. The final sequential verification run
+`android/captures/007/validation-20261221-100513.csv` passed all four steps,
+including five connected tests. The seven captures from the preceding verified
+APK remain visually representative because the localized date/duration format
+is identical in the capture locale. No user approval or commit was inferred.
+
+### Extended accessibility walkthrough, 2026-12-21
+
+Installed the final verified Demo APK on the API 34 validation emulator and
+created a fresh synthetic Upper Lower plan with two templates and a completed
+strength session. The seven production UI states were exercised at Android
+font scale 1.3 in dark and light system modes. Inspected both screenshot
+montages and the accessible node hierarchy while traversing the routes.
+
+| Screen | Dark 130% | Light 130% | Evidence |
+|---|---|---|---|
+| Workout hub | Pass | Pass | Start/Resume and Plans remain reachable; long connection guidance wraps, history categories and View sets remain legible. |
+| Plans | Pass | Pass | Plan and template names, New plan, completed history and Close remain reachable. |
+| Plan overview | Pass | Pass | Template names/counts, accessible move arrows, Edit, Remove and Start remain visible. Light state shows active-draft gating and Resume. |
+| Template editor | Pass | Pass | Target values and exercise actions remain visible, Save and Back remain reachable. |
+| Active strength log | Pass | Pass | Exercise switching, pending/set counts, Log set and discard/finish/back controls remain legible. Actual draft resumed after theme change and was discarded. |
+| Live recorder | Pass (unpaired) | Pass (unpaired) | Production instrumentation passed in each configuration; unavailable metrics, pause/resume and confirmed discard remained reachable. The light test-host system status bar has low-contrast icons; the recorder content itself remains legible. |
+| Saved strength | Pass | Pass | Date/source, actual set, Edit and Back remain readable; light 130% set editor opened with recorded values and Cancel/Save visible. |
+
+Evidence: `android/captures/007/final/seven-dark-130.png` and
+`seven-light-130.png` contain the fourteen individual verified screenshots.
+The saved-set edit dialog is `07-edit-set-light-large.png`. Dark and light
+recorder checks used the installed production instrumentation APK directly,
+with one passing test in each configuration. Restored emulator font scale 1.0
+and dark mode. Only `emulator-5554` was connected; hardware validation of
+populated HR, effort, sensor-loss and GPS states still awaits a paired phone.
+The visual review is pending. No new source fixes were required by this
+walkthrough; the last sequential build/test results remain applicable.
+
+### Physical Workout validation, 2026-12-21 (interrupted)
+
+Connected Samsung SM-S938B, Android 17/API 37. Verified the existing Full Debug
+package `com.noop.whoop.debug` (12.1.0-debug, code 558), separate from the
+installed staging package. The installed and validated APK certificates matched.
+Installed the last verified Full APK in place using `adb install -r`; Android
+reported success and retained the original 2026-12-11 install timestamp. The
+app opened to the German Today screen and reported connected; Devices showed
+an active WHOOP 5.0/MG. No app data was cleared and no pairing was removed.
+
+- Opened Workout from Today, confirmed the existing strength draft still
+  offered Resume, and opened the paired live activity picker. Did not touch
+  the existing strength draft.
+- Started a temporary Running test with GPS enabled, granting precise location
+  for this session only. The live screen showed HR, the zone label (below
+  Zone 1), average/peak HR and conditional distance/pace after GPS fixes.
+  Effort explicitly reported unavailable. External speed/cadence/power reported
+  unavailable. No personal metric values or GPS coordinates are retained in
+  this record.
+- Paused and resumed the session, confirming the control labels changed.
+  On the shorter physical viewport, scrolling made all three bottom actions
+  completely visible. Cropped control-only evidence is in ignored
+  `android/captures/007/phone-workout-controls-scroll.png` and
+  `phone-workout-resumed.png`. `phone-effort-status.png` shows the unavailable
+  effort and zone label without personal HR values.
+- Returning from the recorder preserved its Running banner, and Today and
+  More were reachable during the session. The Today header showed connected
+  state, profile/settings, quick actions and customization controls; battery
+  ring opened Devices. No Today settings were modified.
+- Used the existing Devices Disconnect action for the sensor-loss scenario;
+  the registry still showed the active WHOOP entry without Live. Before the
+  live-screen loss state could be verified, the phone foreground changed to
+  another app. Remote navigation was paused to preserve the user's control.
+  Reconnection and discarding the temporary Running session require the user
+  to return to NOOP; the test session was not saved. Do not mark AC-05 or
+  AC-10 fully passed yet. Populated Effort, sensor-loss/recovery presentation
+  and final discard remain pending. End/save was intentionally not exercised
+  on personal history; existing emulator and prior physical tracker evidence
+  cover the lifecycle. Hardware and visual acceptance remain open.
+
+### Physical Workout validation resumed and completed, 2026-12-21
+
+The wearer returned to NOOP. Today reported connected on the same Samsung
+SM-S938B / Android 17 (API 37) with the existing WHOOP 5.0/MG pairing. The
+first GPS-enabled Running test no longer showed an active banner; recent
+recorded history still predated the test date. No saved test session was
+identified. The existing active strength draft still offered Resume and was
+left untouched.
+
+Started a separate GPS-off temporary Other workout to complete the remaining
+checks. Using the established Devices actions, disconnected the active strap
+and reopened the recorder; it displayed explicit unavailable HR and Effort,
+GPS off and no external fitness readings. Reconnected the same paired strap
+through the existing Reconnect action. Devices showed Active / Live again,
+the recorder reopened in the same session, and measured HR and its zone label
+returned. No bond removal or new strap command was used.
+
+Allowed the active workout to accumulate enough HR coverage for the existing
+scorer's sparse-stream gate. Read only sample count and time span from the
+in-flight test snapshot in memory, without exposing personal HR values.
+At 286 captured samples spanning 610 seconds the Effort card transitioned
+from unavailable to a valid 0.0 on the selected 0–21 scale. The displayed
+zone remained below Zone 1; a nonzero arc was not observed during this
+low-intensity test. The ring showed the known scale and neutral track for
+measured zero. Privacy-conscious cropped evidence is in ignored
+`android/captures/007/phone-hr-loss.png`, `phone-hr-recovery-status.png`,
+`phone-effort-available.png`, and `phone-workout-final-controls.png`.
+
+Opened the End confirmation, observed its save warning, canceled it, then
+opened the separate Delete confirmation and confirmed discard. Verified
+Workout returned to its normal Start action, the active non-GPS snapshot key
+was absent, and the most recent recorded workout rows still predated today's
+test. No temporary session was saved; existing strength draft remains
+available. Today again showed Connected. The wearable pairing was preserved
+and restored to a connected state.
+
+Independent Today presentation follow-up on the same paired phone: the date
+header opened the calendar and was dismissed without selecting a new day;
+Quick actions exposed the Workout start entry; Today customization opened
+with its existing controls and was dismissed without changes. The More and
+battery-to-Devices routes had already been verified during the first physical
+walkthrough. No Today preference or user history mutation was made.
+
+| Criterion | Updated result | Evidence |
+|---|---|---|
+| AC-03 | Pass | Real HR/zone, unavailable HR/Effort/external sensors, GPS-off and GPS distance/pace, valid Effort after the existing sample gate. |
+| AC-04 | Pass | Physical pause/resume, End confirmation and cancel, confirmed discard, cleared durable test snapshot and no new saved row; prior emulator and tracker hardware save evidence retained. |
+| AC-05 | Pass | Connected WHOOP 5.0/MG visual and lifecycle checks, deliberate disconnect/reconnect, observed HR recovery, restored active pairing. |
+| AC-10 | Pending user visual approval | Seven dark and light 130% screenshots, connected physical recorder, zero/unavailable Effort distinction, and actual GPS/sensor states. No nonzero Effort arc was observed on the low-intensity test. Existing design deviations noted above remain visible for review. |
+
+All authorized local and physical checks are complete. Feature acceptance
+still requires the user's visual approval. No commit or push was performed.
+
+### Feature 007 acceptance, 2026-12-21
+
+The user approved the seven-screen Workout implementation and authorized
+commit and push. All recorded local and physical verification gates passed;
+AC-10 is accepted with the documented visual treatment and low-intensity
+hardware observation. Feature 007 is accepted. The changes are to be committed
+and pushed on the established `codex/007-workout-tracker` branch.
+
+## 006 Android Trends redesign · 2026-12-21
+
+The existing `codex/006-trends` worktree was fast-forwarded to the freshly fetched `origin/main`
+commit `3071c62b` (PR #19). The [approved Trends frame](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-221)
+and [feature spec](../specs/006-trends.md) govern the presentation. The Figma MCP Starter-plan quota
+prevented design-context and screenshot calls; the actual approved frame was inspected in the browser.
+The Android layout retains the existing shared palette, full metric names, and extended period entry;
+these and the minimum touch targets require additional vertical scrolling compared with the illustration.
+
+The primary selector, calendar chart, latest and selected-reading cards, and information/details row
+use the existing view-model queries and calendar points. The calendar axis, line segments, isolated
+points, zero markers, provenance fallback and line/bar preference remain tied to the same readings.
+The information sheet uses the selected point and the existing registry; the established metric-detail,
+Week in Review, Training Load, Recovery history and report routes remain available.
+No database, backup, analytics formula, or BLE change was needed.
+
+Verification used Windows, JDK 17 and `NOOP_Validation_API_34` (`emulator-5554`, 1080 × 2400,
+420 dpi, English). The runtime Demo seed spans 24 August–21 December 2026 (120 days).
+The first, intermediate and last readings for all five series in the seven-day window are recorded in
+`android/captures/006/demo-series-check.csv`. For example, 21 December HRV is 72.2 ms (shown as 72),
+and 20 December is 72.7 ms (shown as 73). The selected readout, marker and shared explanation
+showed the matching 20 December reading when stepping back. The fresh Demo install presents the
+first-run consent screen, so the existing instrumentation approach composes the production `AppRoot`
+without writing a consent record.
+
+The sequential local script and its persistent per-stage transcripts are in ignored
+`android/captures/006/verify.ps1` and `android/captures/006/`. The focused 17 JVM tests and full
+6,829-case Full JVM suite passed (six existing skips, zero failures or errors). Both debug flavors
+assembled and the localization and detached-doc-comment checks passed. The initial resource-generation
+race and unscoped instrumentation assertions were corrected and rerun. A standalone local fixture
+captured the sparse line, real zero bar and empty period. The production-screen test exercises
+all five metrics at 7/30/90 days, their selected states, longer periods, the existing detail route,
+the direct information sheet, Week in Review, and the 180% period dropdown and reading controls.
+All three shared `MetricExplanationSheetTest` cases also passed on API 34, including source/availability,
+missing-bar chart inspection, and actual opener focus restoration on Close and Back. The final
+sequential connected/regression/build/source/fixture transcript is `verification-20261221-211900.log`,
+and the TalkBack diagnostic/shared sheet transcript is `verification-20261221-212344.log`.
+Independent reviewer `/root/review` checked the final working diff against `3071c62b` and rechecked
+all six product findings and subsequent test refinements, approving the diff for visual approval.
+
+The TalkBack service was enabled temporarily on the validation AVD and confirmed bound with spoken
+feedback. The accessibility tree traversal and focus trace show the metric selector, selected 7-day
+control, coverage summary, selected date/value/unit/source, disabled Next and enabled Previous.
+The Previous accessibility action changed the selected reading to 20 December, 73 ms, Demo data.
+The TalkBack focus highlight reached the About heading, with the retained Week in Review and Training
+Load below. The separate Compose walkthrough verifies the information sheet and metric-detail route.
+Activation of the information icon and its Close/Back restoration under TalkBack itself remain
+unverified; audio capture was unavailable because the active agent model lacks audio input. The emulator's previous accessibility setting was restored (disabled).
+The temporary diagnostic test lived in the ignored capture directory and was removed from app test source.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Focused calendar/axis tests, Demo seed CSV, chart captures, all five values and both Effort scales. |
+| AC-02 | Pass | Calendar segments, sparse dark and bar-light captures (2 readings, 28 missing days, an actual zero), and empty selected range. |
+| AC-03 | Pending full TalkBack walkthrough | Selected reading, endpoint states, explanation context and shared Close/Back focus restoration passed connected assertions. Actual TalkBack selected/disabled states and previous-reading change were verified; spoken announcements and TalkBack-specific Close/Back restoration are unverified. |
+| AC-04 | Pass | Five supported metrics, normal and extended periods, selected period, existing metric-detail return and Week in Review exercised; existing chart settings/data owners retained. |
+| AC-05 | Pass | Product owner visually approved the presented production dark/light captures, 180% font-scale chart/readings, and sparse and empty fixtures. Date bounds, source, axes and selected marker correspond to the seed. |
+
+Capture evidence is in ignored `android/captures/006/`:
+`006-trends-dark-7-hrv.png`, `006-trends-dark-selected.png`, `006-trends-light-7-hrv.png`,
+`006-trends-light-180-chart.png`, `006-trends-light-180-reading.png`, `006-trends-explanation.png`,
+`006-trends-week-review.png`, `006-sparse-dark.png`, `006-sparse-bar-light.png`, `006-empty-light.png`,
+and `006-talkback-focus.txt` and `006-talkback-observed.png`. Physical strap verification is N/A for this presentation-only change.
+
+### Visual approval and remaining accessibility verification
+
+The product owner approved the presented screenshots and authorized committing and pushing Feature 006
+and opening its pull request. AC-05 passed on visual approval. AC-03 remains pending the full TalkBack
+walkthrough. The remaining observation is to hear the selected reading announcement (date, value,
+unit and source), activate the information button under TalkBack, and confirm that Close and system
+Back return accessibility focus to that button. Repeat on the API 34 validation AVD with TalkBack
+active in both themes and enlarged text. Record the observed focus and spoken output in this log.
+The shared sheet's automated Close/Back focus assertions passed, and the accessibility probe verified
+reading order, selected and disabled control states, and a Previous-reading update. The spoken
+announcement and TalkBack-specific dialog restoration still require direct observation. Feature 006
+remains in review until that verification is recorded.
+
+
+## Feature 008 Goals redesign (2026-12-22)
+
+The `codex/008-goal-tracking` worktree starts from completed Trends revision `ed0974d8`.
+The [approved Goals design](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-294)
+and shared palette guide the presentation. The implementation retains the existing GoalStore,
+weekly calculation, saved goal zone, next-week target versions, history, explanation and navigation.
+It groups active and paused goals, uses the shared ring for a known minimum and source-aware text,
+and stacks progress at enlarged text. The ring track is neutral when there are no qualifying records.
+No database, backup, analytics or BLE behavior changes are required.
+
+The initial AC-01–AC-05 acceptance evidence remains above, and the redesign regression and AC-06 map
+are in [the feature spec](../specs/008-goal-tracking.md#verification-map). The independent reviewer
+`/root/review` checked the final Android diff `f0aa2029bd2829711b22c540fe4219826060e611` against
+`ed0974d8` and found no remaining code blockers. The final contrast review measured the original
+light accent on white at 3.55:1. The shared `Palette.accentTextOnRaised` role keeps the chosen accent
+when it meets 4.5:1 on both the raised and canvas surfaces and falls back to primary text otherwise.
+The token regression test verifies both appearances and the supported accent choices.
+
+Windows/JDK 17 verification uses the sequential `android/captures/008-redesign/verify.ps1` script
+with per-step timestamped logs and `status.txt`. The initial after-branch-switch run recompiled the
+app and tests. The Kotlin report warning intercepted by Windows PowerShell was resolved by running
+PowerShell 7; a missing Room export on the subsequent incremental KSP run was recovered with
+`-Pksp.incremental=false` for local verification. The final focused run covered 27 tests, and the
+full Full JVM suite passed with 6,829 tests, six existing skips, zero failures or errors. Full and
+Demo debug APKs assembled and the Demo instrumentation APK installed. API 34 emulator runs used
+seeded data, airplane mode and Wi-Fi off. An initial process-bind timeout and System UI ANR were
+diagnosed from Android exit information and the error dialog; releasing idle build processes,
+rebooting the AVD and restarting its failed System UI recovered the emulator. The existing nested
+explanation Close and Back flow passed without a shared sheet implementation change.
+
+| Criterion | Result | Final evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Three executed Goals UI scenarios include create/validation, edit effective next week, pause/resume/delete, grouped history and explanation Close/Back. Separate stage/verify launches confirmed persistence across force-stop. |
+| AC-02 | Pass | Source zone, week range, user minimum/count and explanatory counting rule verified in Demo. The same test checks 150% font scaling and the palette test covers contrast. |
+| AC-03 | Pass | Existing GoalProgressTest and GoalPersistenceTest passed; the late positive-duration history write updated the open goal from no qualifying records to one. The grouped fixture exercises active and paused coverage and previous-week navigation. |
+| AC-04 | Pass | Full JVM migration/schema and settings codec regressions passed. The opt-in `goalBackup=true` Demo instrumentation round trip restored targets/intervals and verified saved workout count unchanged. No new schema or backup keys. |
+| AC-05 | Pass | Initial goal workflow gate remains satisfied. BottomBarTabsTest, MoreNavigationContractTest, four connected PrimaryNavigationTest cases and cold/warm notification focus test passed. |
+| AC-06 | Pass | Connected dark, light and 150% workflows passed. Final production captures were inspected for active/paused groups, known-denominator arc, empty and partial states, source/zone, remaining amount and reachable controls. The product owner approved the presented captures on 2026-12-22. |
+
+The final sequential run started at 10:23:52 local time and exited 0 at 10:38:22. Detached-doc-comment
+and localization checks passed, and both dark/light and enlarged-text captures were inspected. The
+emulator's original airplane mode and Wi-Fi settings were restored.
+
+Final visual evidence in ignored `android/captures/008-redesign/`:
+`008-dark-active-group.png`, `008-dark-paused-group.png`, `008-light-active-group.png`,
+`008-light-paused-group.png`, `008-light-large-progress.png`, `008-light-large-paused.png`,
+`008-dark-empty.png`, `008-primary-tab.png`, and `008-restarted.png`. The test targets are intentionally
+varied to demonstrate a realistic weekly minimum and a large target, and recorded counts come from
+retained Workout history. Physical strap verification is N/A for presentation-only changes.
+The product owner approved the final presentation and authorized committing and pushing Feature 008
+on 2026-12-22. AC-01–AC-06 are passed and the redesign is accepted. The implementation commit
+`fd3ec451` was pushed to `origin/codex/008-goal-tracking` and the remote revision was verified.
+
+## Final integration acceptance · 2026-12-22 (in progress)
+
+The dedicated `codex/final-integration` checkout starts at merged `origin/main`
+revision `6faa1aa32f42e518b076a209dd0b754b08992dc7`. All Features 001–010 are
+present, including the earlier merged guidance and notification work. The
+approved five primary screens and shared palette references are recorded above.
+The Figma MCP Starter-plan quota prevented direct screenshot retrieval; the
+five primary frames were visibly inspected through the Figma browser canvas.
+
+The first Windows/JDK 17 sequential verification ran from 11:30–12:09.
+The Full JVM suite completed 6,829 cases (six existing skips, zero failures or
+errors); both debug APKs assembled, and detached-doc-comment and localization
+audits passed. The API 34 connected report initially had two failures and four
+opt-in skips. The wider Python suite exposed Windows host incompatibilities
+(Python 3.10 encoding/tarfile, path separator and symlink behavior) and two
+integration-specific Today source/localization failures.
+
+The integration corrections restore four Home-facing explanation resources in
+Spanish, French and European Portuguese; update the source guard for the approved
+title-case, wrapping score label; and isolate Demo seeding from temporary
+notification timezone changes and cleanup. The Trends readout test now anchors
+its range to the actual latest stored Demo day, which can predate today's date
+after a one-time seed. The notification test backs up the seeded guidance evidence
+before constructing and cleaning up its temporary scenario. No acquisition,
+analytics, database, backup or BLE product behavior is changed.
+
+The 29-case Home localization guard passed on Python 3.13. The second verification
+confirmed the unchanged Full JVM task was up to date and assembled refreshed
+Full and Demo APKs. The API 34 run reported 36 cases, 31 passing, four intentional
+opt-in skips and one initial keyboard-focus failure. Trends passed. The focus
+test passed in isolation and is under targeted integration repair; it requires
+the activity and keyboard input mode to be established before testing the
+existing Tab traversal. The full final connected run and source checks remain
+in progress. Independent reviewer `/root/review` examined the integration diff
+and identified the Demo evidence cleanup issue, which was corrected and rechecked.
+
+Evidence and per-step exit statuses are maintained in ignored
+`android/captures/final-integration/` (including `status.txt`, phase logs and
+the feature acceptance matrix). The validation AVD is API 34; no physical phone
+was connected at the initial or resumed checks. Existing 007 physical evidence
+remains applicable, including the connected Today routes, sensor loss/recovery
+and recorder lifecycle. The final Today sync observation remains outstanding.
+Feature 006 TalkBack-specific spoken and focus-restoration evidence and Feature
+009 standalone offline walkthrough are still open. No feature or final integration
+is marked accepted while required evidence remains outstanding. No commit or push.
+
+### Final integration manual and physical follow-up
+
+The existing AVD began producing corrupt frames and System UI ANRs during the
+standalone walkthrough. The host QEMU process had accumulated approximately
+28 GB private memory. A cold AVD restart with snapshot loading and saving
+disabled preserved emulator data and restored responsive rendering. API 34,
+1080 × 2400, 420 dpi, airplane mode on and Wi-Fi off were used. A temporary
+onboarding fixture on the disposable Demo package allowed production
+MainActivity cold launches without generating a consent timestamp.
+
+Inspected newly captured five-screen sheets in dark, light and 150% light
+(`five-primary-dark.png`, `five-primary-light.png`,
+`five-primary-light-large.png`). The first dark Workout and Goals captures
+show their transient/empty states; the settled populated Workout history and
+goal ring are in `workout-dark-settled.png` and
+`goal-count-after-manual.png`. The Today score row and chart, source-aware Health
+rows, saved-branch tabs, Trends chart/selected reading and Goals progress
+remain readable. At enlarged text, score/vital cards stack and the goal's
+numeric progress is below the ring. Changed appearance and Trends chart style
+in Settings and force-stopped/relaunched; light theme, bar graph and the 90-day
+range remained visible. Today HRV sparkline retains its own line style.
+
+Created a synthetic strength template (Upper, Bench Press, two sets of eight
+at 40 kg), started it offline and recorded one actual set of seven at 42 kg.
+The completed history had exactly one saved set and retained actual values and
+the template's separate target after cold relaunch. The weekly goal retained
+its target and correctly excluded the structured Lift Log session under the
+approved 008 scope. Adding a separate completed two-minute manual Walking
+activity starting after goal creation advanced progress from no qualifying
+records to one of three with two remaining. Evidence:
+`template-targets.png`, `actual-set.png`, `plan-completed.png`,
+`manual-workout.png`, `goal-progress-before.png` and
+`goal-count-after-manual.png`. The synthetic fixture data was archived locally
+before the installed Demo package was reset for the final instrumentation run.
+
+New guidance verification: `guidance-dark.png` and
+`guidance-offline-relaunch.png` show the identical dated sleep-only advice and
+limitations after offline cold launch. The Full build on the emulator displayed
+calibrating rings and missing values (`full-start.png`) and explicit
+"Not enough recent data for daily guidance" (`full-empty-guidance-2.png`).
+The remaining controlled AC-05 scenarios have existing rule/card test evidence;
+production rollover and the full accessibility scenario matrix remain open.
+More > Notifications showed the optional categories off, and each could
+independently be enabled while the other stayed off; both were restored off.
+The default Follow sleep schedule showed the documented paused state when
+no wake schedule is configured (`notifications-menu.png`,
+`notifications-goal-only.png`, `notifications-guidance-only.png`).
+
+TalkBack was temporarily bound with spoken feedback enabled. A direct input
+opened the Charge explanation with its selected date, value, scale and Demo
+source. The focus highlight returned to an axis label after direct Close and
+Back input rather than the information action. The direct injection did not
+establish accessibility focus on the opener before activation; spoken output
+and a genuine TalkBack activation/focus-return walkthrough remain unverified
+for Feature 006. TalkBack and the emulator text scale were restored to their
+original values.
+
+At 17:11 the previously authorized Samsung SM-S938B / API 37 was connected.
+Verified matching APK signing certificates and updated only
+`com.noop.whoop.debug` in place to the current Full APK, version 12.1.0-debug,
+build 558. Original install time remained 2026-12-11 09:23:35. German Today
+showed Verbunden, the last strap history sync under one minute and a known
+battery value. The battery ring opened the existing WHOOP 5.0/MG Devices entry,
+and Back returned to Today with Verbunden and sync under one minute. No new
+strap commands, stored workout updates, pairing changes or record deletion were
+made on the phone. The cropped device-only evidence is
+`phone-connected-sync-header.png`. This closes the missing 004 physical sync
+observation in conjunction with the documented 007 physical walkthrough.
+
+The connected Gradle wrapper rejected two simultaneously connected devices
+as designed; subsequent instrumentation is scoped explicitly to
+`emulator-5554`. The Ubuntu broad Python retry was stopped after 19 minutes of
+slow Windows-mounted repository I/O; Python 3.13 UTF-8 native rerun finished with 332 passes and six host-specific failures.
+
+### Final integration verification result (2026-12-22)
+
+The full Android JVM regression recorded 6,829 cases, six existing skips and
+zero failures/errors. Both debug flavors built. The API 34 connected suite
+reported OK (36 tests), comprising 32 executed passes and four opt-in
+assumption skips (`26-all-connected-emulator-only.log`). The goal stage,
+relaunch and backup phases (`27`, `28`, `30`), notification permission denied
+and restored phases (`32`, `33`), and the existing local alarm retry (`38`)
+passed. The alarm assertion now waits for asynchronous notification delivery.
+The final instrumentation APK rebuilt (`49`) after removing the temporary
+visual/accessibility probe. Product changes are limited to the four missing
+metric explanation translations in Spanish, French and European Portuguese.
+The other changes repair integration test fixtures and a stale source guard.
+
+Source hygiene, localization and the 29 Home localization tests passed.
+The broader Python suite had 338 cases: 332 passed on Windows Python 3.13 UTF-8,
+and all six Windows path/symlink-specific failures passed on Ubuntu WSL
+(`23-python-native-final.log`, `31-linux-host-only-tests.log`). The native
+suite alone is red on those host assumptions. No Apple app build was possible
+on this Windows host. Existing Apple and prior strap evidence remain attributed
+to the original feature verification.
+
+`android/captures/final-integration/acceptance.md` contains the final matrix
+with existing versus newly run evidence, logs and screenshots. The additional
+stale/calibration visual fixture passed in both themes (`46`,
+`stale-calibration-states.png`). A diagnostic established accessibility focus
+on the Trends information action but its accessibility click did not expose an
+actionable Close node (`47`, `48`); successful spoken feedback and genuine
+opener focus restoration remain unverified. Emulator accessibility, text scale,
+airplane mode and Wi-Fi settings were restored. The independent reviewer
+`/root/review` checked the merged source and working integration corrections,
+including the notification alarm assertion, and reported no outstanding source
+review findings after the fixture cleanup was corrected.
+
+**Final acceptance: partial.** Features 001–005, 007–008 and 010 have passing
+integration evidence within their approved scopes. Feature 006 AC-03 remains
+open for spoken TalkBack and accessibility focus restoration. Feature 009
+AC-05 remains open for controlled production rollover and the entire scenario
+accessibility walkthrough; its populated and empty standalone offline checks
+passed. No commits or pushes were made.
+
+### Feature 009 acceptance continuation (2026-12-22)
+
+The product owner waived the TalkBack walkthrough for Feature 009 and retained
+all other AC-05 checks; the feature spec records this scope decision. Added
+`DailyGuidanceProductionTest` to exercise the production Today screen and its
+actual Room evidence watcher using fixed synthetic Demo sleep times. The final
+controlled-profile test (`60`) passed sleep-only, activity-only, both signals
+(sleep ranks first), stale, empty, missing need, conflicting cycle identity,
+incompatible baseline source, opposing flags and complete no-match scenarios.
+The latter two observed a settled production NoMatch before asserting that
+Today omitted the region. Deleting and reinserting the exact synthetic sleep
+row removed and restored the guidance through the live Room observer. Both
+themes and 150% text were inspected; keyboard focus on Open Sleep was visible
+and Enter activated the existing destination callback.
+
+The first rollover test (`54`) correctly observed old advice disappearing but
+incorrectly required an insufficient-data card while the dashboard still
+carried yesterday's summary, for which the specification requires omission.
+The corrected live-clock rollover test (`61`, no assumption skip) observed the
+actual process-local 04:00 boundary with yesterday's card visible beforehand.
+It verified expiry on the still-carried row, an explicit insufficient-data
+state after the new-day summary arrived and fresh dated advice after the
+new-day sleep evidence was banked. The device clock and timezone were untouched.
+
+Separately staged sleep-only and activity-only fixtures, stopped the Demo app
+process and relaunched the production dashboard while in airplane mode with
+Wi-Fi disabled. All six staged/verify/cleanup invocations (`62`–`64`) passed
+with no assumption skips. Screenshots confirm identical action, dates, evidence
+and limitation before and after each restart. The previously documented
+standalone Demo and empty Full offline checks remain part of the evidence.
+The test backed up and restored the private snapshot, checked for collisions
+before inserting synthetic Room rows, cleaned the exact fixture keys and
+restored emulator settings. No physical phone data was accessed or changed.
+
+Evidence is in ignored `android/captures/009/` (`guidance-profiles.png`,
+`guidance-rollover.png`, `guidance-cold-restart.png`, `guidance-local-data.png`)
+and numbered logs in `android/captures/final-integration/`. The independent
+reviewer `/root/review` approved the revised test source after the initial
+omission/rollover fixture findings were addressed. The integration acceptance
+matrix has been updated. Android product logic, analytics, persistence and BLE
+contracts were unchanged during this continuation.
+
+**Feature 009 accepted under the updated scope:** AC-01–AC-05 passed; TalkBack
+walkthrough waived by the product owner. The prior 006 accessibility item was
+outside this continuation. No commits or pushes made.
+
+Final connected regression on the reviewed instrumentation APK (70-final-connected-regression.log) reported OK (39 tests): 33 executed passes, 6 opt-in assumption skips and zero failures. The opt-in rollover and restart phases had passed separately with no skips. Source hygiene (73) passed, and the emulator was restored (72).
