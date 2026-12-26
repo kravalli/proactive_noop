@@ -27,13 +27,14 @@ internal data class StrengthPage(
     val rest: Int? = null,
     val note: String = "",
     val catalogId: String? = null,
-    val target: String = "",
     val previous: String = "",
     val alternatives: List<String> = emptyList(),
     val planned: String = "",
     val category: String = "",
     val defaultRest: Int = 90,
-)
+) {
+    val complete: Boolean get() = rows.isNotEmpty() && rows.all { it.done }
+}
 
 internal data class StrengthState(
     val pages: List<StrengthPage>,
@@ -43,6 +44,17 @@ internal data class StrengthState(
     val restOwner: String = "",
     val note: String = "",
 ) {
+    val complete: Boolean get() = pages.isNotEmpty() && pages.all { it.complete }
+
+    fun restSeconds(now: Long): Long? {
+        if (restUntil == 0L) return null
+        val difference = restUntil - now
+        return if (difference > 0) (difference + 999) / 1000 else difference / 1000
+    }
+
+    fun adjustRest(seconds: Int): StrengthState =
+        if (restUntil == 0L) this else copy(restUntil = restUntil + seconds * 1000L)
+
     fun actuals() = pages.flatMapIndexed { index, page ->
         page.rows.filter { it.done }.map { checkNotNull(it.actual(index, factor)) }
     }
@@ -72,7 +84,7 @@ internal data class StrengthState(
         .put("pages", JSONArray(pages.map { page ->
             JSONObject().put("id", page.id).put("name", page.name).put("rest", page.rest)
                 .put("category", page.category).put("defaultRest", page.defaultRest)
-                .put("target", page.target).put("previous", page.previous)
+                .put("previous", page.previous)
                 .put("alternatives", JSONArray(page.alternatives)).put("planned", page.planned)
                 .put("note", page.note).put("catalog", page.catalogId)
                 .put("rows", JSONArray(page.rows.map { row ->
@@ -97,7 +109,7 @@ internal data class StrengthState(
                         },
                         if (page.isNull("rest")) null else page.getInt("rest"),
                         page.optString("note"), page.optString("catalog").ifEmpty { null },
-                        page.optString("target"), page.optString("previous"),
+                        page.optString("previous"),
                         page.optJSONArray("alternatives")?.let { values ->
                             List(values.length()) { values.getString(it) }
                         }.orEmpty(), page.optString("planned"),

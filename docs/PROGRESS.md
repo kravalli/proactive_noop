@@ -13,10 +13,74 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker, import, strength plans and integration repair merged. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. GitHub Actions billing lock blocks Swift XCTest. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). German import localization fixed locally and both Android JVM suites and debug APKs verified. Rerun Swift after the GitHub Actions billing lock is cleared. |
-| [007 Strength workouts](../specs/007-strength-workout-concept.md) | Android live logging in progress. | 24 focused JVM tests passed, including draft recovery and linked goal counting. Full regression passed with 6,804 passed and six skipped. Both debug APKs built. | Demo awaits personal acknowledgments. No physical phone connected. | Verify backup restoration, accessibility, independent review and the live flow on a paired phone. |
+| [007 Strength workouts](../specs/007-strength-workout-concept.md) | Android live logging in progress on `4de690e2`. Finish confirmation, keyboard dismissal, Zone 0 and set alignment are in the working diff. | 19 focused JVM tests passed and both debug APKs built. The preceding build retained four completed sets and resumed live HR on the paired Samsung. | The feature base predates the final integration on `origin/main`. Device checks for the revised UI, final history, backup restoration, accessibility and independent review remain open. | Check the last-set prompt, keyboard dismissal and alignment on device. Reconcile with the integration base before merge. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
+
+## 007 finish prompt and set alignment
+
+The three-dot menu now contains Finish. Checking the last pending set across
+all exercises opens the same confirmation. Cancel preserves the draft. A
+successful completion clears focus and dismisses the keyboard. Fresh HR below
+the first threshold displays Zone 0. Set labels are vertically centered, with
+right-aligned loads and equal spacing on both sides of the multiplication sign.
+
+On Windows with JDK 17, all 19 focused tests passed after regenerating the
+ignored Room schema export. The completion test covers two exercises and undo.
+Both debug APKs built. The optional Kotlin report was unavailable. The HTML
+sketch was inspected with short and long decimal loads. Device verification
+of the new layout, keyboard dismissal and confirmation remains pending.
+
+The Full debug APK was installed in place on the paired Samsung SM-S938B.
+The installed checksum matched the build. The same active workout and all
+five completed sets survived the update. The exercise screen showed aligned
+set controls, an advancing overtime counter and Finish in the three-dot
+menu. The workout remained open for wearer testing. HR was unavailable after
+the update despite Bluetooth permissions and a running connection service.
+The next check is live HR recovery, keyboard dismissal and the last-set prompt.
+
+## 007 exercise completion and rest controls
+
+The horizontal exercise strip marks nonempty exercises with all rows checked.
+The three-dot menu beside the exercise name includes workout actions and rest
+settings. The timer exposes −15 s and +15 s on tap. It retains its deadline
+after zero and shows negative elapsed seconds on a neutral surface. The plan
+editor no longer asks for rep targets. Existing targets are preserved for
+unchanged exercises. New templates use the existing nullable fields.
+
+The working diff on `4de690e2` passed 19 focused JVM tests on Windows and
+JDK 17. The new checks cover completion, undo, overtime, adjustments,
+restoration and templates without rep targets. The missing Room export was
+regenerated with `:app:kspFullDebugKotlin --rerun --no-build-cache`. Both
+debug APKs built. The optional Kotlin report was unavailable. The screenshot
+review covered the HTML sketch. Device checks for the updated controls,
+independent review and the full regression run remain open.
+
+The preceding build was installed on the paired Samsung. The linked workout
+retained both logged sets across the update and the live HR stream resumed.
+The phone still runs that build. The next check is to exercise the new menus,
+completion state and overtime on a device with the revised APK.
+
+## 007 live workout feedback
+
+The installed Full debug build on the Samsung SM-S938B showed live HR below the
+profile's first zone. The active workout snapshot gained samples during the check.
+The draft and its actuals agreed on exercise, load and reps for both completed
+sets. The workout was still active. The check covered draft persistence only.
+
+The revised exercise strip replaces Previous and Next. The position counter
+opens exercise management. The rest countdown sits in a tinted box above the
+bottom actions and clears its completion message automatically. Fresh readings
+below the first threshold now have an explicit label. The phone retained its
+original test build during the workout.
+
+On Windows with JDK 17, the focused `HrZonesTest`, `LiftPlanStoreTest` and
+`ActiveWorkoutPersistenceTest` suites passed all 18 tests after regenerating
+the ignored Room export with `:app:kspFullDebugKotlin --rerun --no-build-cache`.
+`Tools/android/Build.ps1 -Flavor Both` assembled both APKs. The optional Kotlin
+build report was unavailable. The earlier full regression result applies to
+the previous implementation. The revised layout needs device validation.
 
 ## 010 main integration on 2026-12-14
 

@@ -1,15 +1,30 @@
 package com.noop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.noop.data.StrengthPage
 import com.noop.data.StrengthRow
 import com.noop.data.StrengthState
@@ -29,8 +44,12 @@ internal fun StrengthLive(
     LaunchedEffect(id) { vm.restoreStrength(id) }
     val current by vm.strengthState.collectAsState()
     val state = current ?: return
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = state.selected) { state.pages.size }
+    val exerciseRail = rememberLazyListState()
     var picker by remember { mutableStateOf(false) }
     var list by remember { mutableStateOf(false) }
     var finish by remember { mutableStateOf(false) }
@@ -38,7 +57,7 @@ internal fun StrengthLive(
     var invalid by remember { mutableStateOf(false) }
     var removingPage by remember { mutableStateOf<StrengthPage?>(null) }
     var restSettings by remember { mutableStateOf<StrengthPage?>(null) }
-    var finishedRest by remember { mutableStateOf(false) }
+    var timerMenu by remember { mutableStateOf(false) }
     var cuePage by remember { mutableStateOf<StrengthPage?>(null) }
     var instructions by remember { mutableStateOf<StrengthPage?>(null) }
     var cueRevision by remember { mutableIntStateOf(0) }
@@ -51,78 +70,119 @@ internal fun StrengthLive(
     val rows = state.pages.flatMap { it.rows }
     val done = rows.count { it.done }
     val unit = if (state.factor == 1.0) "kg" else "lb"
-    val remaining = ((state.restUntil - now + 999) / 1000).coerceAtLeast(0)
+    val remaining = state.restSeconds(now)
     val fresh = bpm != null && workout.samples.lastOrNull()?.let { now - it.ts * 1000 < 10_000 } == true
-    LaunchedEffect(state.restUntil, remaining == 0L) {
-        if (state.restUntil > 0 && remaining == 0L) {
-            vm.updateStrength(state.copy(restUntil = 0))
-            finishedRest = true
-        } else if (remaining > 0) {
-            finishedRest = false
-        }
-    }
     LaunchedEffect(pager.settledPage, state.pages.size) {
         if (pager.settledPage in state.pages.indices && pager.settledPage != state.selected) {
             vm.updateStrength(state.copy(selected = pager.settledPage))
         }
     }
+    @Composable
+    fun WorkoutOptions(page: StrengthPage?) {
+        var actionsOpen by remember(page?.id) { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { actionsOpen = true }) {
+                Icon(Icons.Default.MoreVert, "Workout options", tint = Palette.textPrimary)
+            }
+            DropdownMenu(
+                expanded = actionsOpen,
+                onDismissRequest = { actionsOpen = false },
+            ) {
+                DropdownMenuItem(text = { Text("Workout note") }, onClick = {
+                    actionsOpen = false
+                    note = null
+                    writingNote = true
+                })
+                DropdownMenuItem(text = { Text("Add exercise") }, onClick = {
+                    actionsOpen = false
+                    picker = true
+                })
+                if (page != null) DropdownMenuItem(text = { Text("Rest settings") }, onClick = {
+                    actionsOpen = false
+                    restSettings = page
+                })
+                DropdownMenuItem(
+                    text = { Text(if (workout.pausedAtMs == null) "Pause" else "Resume") },
+                    onClick = { actionsOpen = false; vm.toggleWorkoutPause() },
+                )
+                DropdownMenuItem(text = { Text("Finish") }, onClick = {
+                    actionsOpen = false
+                    finish = true
+                })
+                DropdownMenuItem(text = { Text("Discard") }, onClick = {
+                    actionsOpen = false
+                    discard = true
+                })
+            }
+        }
+    }
+
     Column(
-        Modifier.fillMaxSize().background(Palette.surfaceBase).navigationBarsPadding().imePadding().padding(16.dp),
+        Modifier.fillMaxSize().background(Palette.surfaceBase).navigationBarsPadding().imePadding()
+            .padding(Metrics.space16),
     ) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(elapsed, style = NoopType.title1, color = Palette.textPrimary)
             Text(
-                if (fresh) "$bpm bpm" + if (zone > 0) " · Zone $zone" else "" else "HR unavailable",
+                if (fresh) "$bpm bpm · Zone $zone" else "HR unavailable",
                 color = if (fresh && zone > 0) Palette.hrZoneColor(zone) else Palette.textSecondary,
             )
         }
-        if (finishedRest) {
-            TextButton(onClick = { finishedRest = false }) { Text("Rest complete") }
-        }
-        if (remaining > 0) {
-            FlowRow {
-                Text("Rest $remaining s", color = Palette.textPrimary)
-                TextButton(onClick = {
-                    val page = state.pages.firstOrNull { it.rows.any { row -> row.id == state.restOwner } }
-                    if (page != null) vm.updateStrength(state.copy(
-                        restUntil = now + (page.rest ?: page.defaultRest) * 1000L,
-                    ))
-                }) { Text("Restart") }
-                TextButton(onClick = { vm.updateStrength(state.copy(restUntil = state.restUntil - 15000)) }) {
-                    Text("−15 s")
-                }
-                TextButton(onClick = { vm.updateStrength(state.copy(restUntil = state.restUntil + 15000)) }) {
-                    Text("+15 s")
-                }
-                TextButton(onClick = { vm.updateStrength(state.copy(restUntil = 0, restOwner = "")) }) { Text("Skip") }
-            }
-        }
         if (state.pages.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(enabled = pager.currentPage > 0, onClick = {
-                    scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
-                }) { Text("Previous") }
-                TextButton(onClick = { list = true }) { Text("${pager.currentPage + 1} / ${state.pages.size}") }
-                TextButton(enabled = pager.currentPage < state.pages.lastIndex, onClick = {
-                    scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                }) { Text("Next") }
+            LaunchedEffect(pager.currentPage, state.pages.size) {
+                val index = pager.currentPage
+                val layout = exerciseRail.layoutInfo
+                val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                if (index in state.pages.indices && (item == null || item.offset < layout.viewportStartOffset ||
+                        item.offset + item.size > layout.viewportEndOffset)) {
+                    exerciseRail.scrollToItem(index)
+                }
+            }
+            LazyRow(
+                state = exerciseRail,
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
+            ) {
+                itemsIndexed(state.pages, key = { _, page -> page.id }) { index, page ->
+                    val selected = index == pager.currentPage
+                    Row(
+                        Modifier.selectable(selected = selected, role = Role.Tab) {
+                            scope.launch { pager.animateScrollToPage(index) }
+                        }.heightIn(min = Metrics.minTouchTarget)
+                            .semantics { stateDescription = if (page.complete) "Completed" else "Pending" }
+                            .background(
+                                if (selected) Palette.accentMuted else Palette.surfaceRaised,
+                                RoundedCornerShape(Metrics.actionRadius),
+                            )
+                            .padding(horizontal = Metrics.space12, vertical = Metrics.space8),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Metrics.space6),
+                    ) {
+                        Text(
+                            page.name,
+                            color = if (selected) Palette.textPrimary else Palette.textSecondary,
+                            style = NoopType.body,
+                        )
+                        if (page.complete) {
+                            Icon(Icons.Default.Check, null, Modifier.size(Metrics.iconSmall), tint = Palette.accent)
+                        }
+                    }
+                }
             }
             HorizontalPager(
                 state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
                 key = { state.pages[it].id },
             ) { index ->
                 val page = state.pages[index]
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
                     item {
-                        Text(page.name, style = NoopType.title1, color = Palette.textPrimary)
-                        if (page.planned.isNotBlank()) Text("Planned · ${page.planned}", color = Palette.textSecondary)
-                        if (page.target.isNotBlank()) Text(page.target, color = Palette.textSecondary)
-                        if (page.previous.isNotBlank()) Text(page.previous, color = Palette.textSecondary)
-                        TextButton(onClick = { restSettings = page }) {
-                            val duration = page.rest ?: page.defaultRest
-                            val source = if (page.rest != null) "Exercise" else page.category.ifBlank { "General" }
-                            Text(if (duration == 0) "Rest off · $source" else "Rest $duration s · $source")
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(page.name, Modifier.weight(1f), style = NoopType.title1, color = Palette.textPrimary)
+                            WorkoutOptions(page)
+                            TextButton(onClick = { list = true }) { Text("${index + 1} / ${state.pages.size}") }
                         }
+                        if (page.planned.isNotBlank()) Text("Planned · ${page.planned}", color = Palette.textSecondary)
+                        if (page.previous.isNotBlank()) Text(page.previous, color = Palette.textSecondary)
                         FlowRow {
                             TextButton(onClick = { history = page }) { Text("History") }
                             TextButton(onClick = { cuePage = page }) { Text("Cue") }
@@ -155,8 +215,18 @@ internal fun StrengthLive(
                             },
                             onOptions = { menu = row },
                             onToggle = {
-                                if (!row.done && row.actual(index, state.factor) == null) invalid = true
-                                else edit { it.copy(done = !it.done) }
+                                if (!row.done && row.actual(index, state.factor) == null) {
+                                    invalid = true
+                                } else {
+                                    val updated = state.edit(page.id, row.id) { it.copy(done = !it.done) }
+                                    vm.updateStrength(updated)
+                                    if (!row.done) {
+                                        invalid = false
+                                        focusManager.clearFocus(force = true)
+                                        keyboard?.hide()
+                                        if (updated.complete) finish = true
+                                    }
+                                }
                             },
                         )
                     }
@@ -175,21 +245,52 @@ internal fun StrengthLive(
             }
         } else {
             Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { picker = true }, modifier = Modifier.weight(1f)) { Text("Add exercise") }
+                WorkoutOptions(null)
+            }
         }
         if (invalid) {
             Text("Enter positive reps and a valid weight or leave weight blank.", color = Palette.statusCritical)
         }
-        FlowRow {
-            TextButton(onClick = { note = null; writingNote = true }) { Text("Workout note") }
-            TextButton(onClick = { picker = true }) { Text("Add exercise") }
-            TextButton(onClick = vm::toggleWorkoutPause) { Text(if (workout.pausedAtMs == null) "Pause" else "Resume") }
-            TextButton(onClick = { discard = true }) { Text("Discard") }
-            Button(onClick = { finish = true }) { Text("Finish") }
+        if (remaining != null) {
+            val overtime = now >= state.restUntil
+            val time = if (remaining < 0) "−${elapsedClock(-remaining)}" else elapsedClock(remaining)
+            Box(Modifier.align(Alignment.CenterHorizontally)) {
+                Column(
+                    modifier = Modifier
+                        .background(
+                            if (overtime) Palette.surfaceRaised else Palette.accentMuted,
+                            RoundedCornerShape(Metrics.cardRadius),
+                        )
+                        .clickable(role = Role.Button, onClickLabel = "Adjust rest") { timerMenu = true }
+                        .heightIn(min = Metrics.minTouchTarget)
+                        .padding(horizontal = Metrics.space24, vertical = Metrics.space8),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(if (overtime) "Overtime" else "Rest", style = NoopType.caption, color = Palette.textSecondary)
+                    Text(time, style = NoopType.title1, color = Palette.textPrimary)
+                }
+                DropdownMenu(expanded = timerMenu, onDismissRequest = { timerMenu = false }) {
+                    for (seconds in listOf(-15, 15)) {
+                        DropdownMenuItem(
+                            text = { Text(if (seconds < 0) "−15 s" else "+15 s") },
+                            onClick = {
+                                timerMenu = false
+                                vm.updateStrength(state.adjustRest(seconds))
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
     restSettings?.let { page ->
         StrengthRestSettings(page, { restSettings = null }) { updated ->
-            vm.updateStrength(state.withPage(state.pages.indexOf(page), updated))
+            val pages = state.pages.map { currentPage ->
+                if (currentPage.id == page.id) updated else strengthDefaults(context, currentPage)
+            }
+            vm.updateStrength(state.copy(pages = pages))
             restSettings = null
         }
     }
@@ -279,7 +380,6 @@ internal fun StrengthLive(
         )
     }
     instructions?.let { page ->
-        val context = androidx.compose.ui.platform.LocalContext.current
         val choice by produceState(ExerciseChoice(page.name), page.id) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 loadExercises(context).firstOrNull { it.id == page.catalogId } ?: ExerciseChoice(page.name)

@@ -14,10 +14,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StrengthSetRow(
     number: Int?,
@@ -31,22 +31,21 @@ internal fun StrengthSetRow(
     onOptions: () -> Unit,
 ) {
     val label = number?.let { "Set $it" } ?: "Warm-up"
-    FlowRow(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                number?.toString() ?: "W",
-                Modifier.sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
-                    .clickable(role = Role.Button, onClickLabel = "Set options", onClick = onOptions)
-                    .semantics { contentDescription = label },
-                color = Palette.textSecondary,
-            )
-            SetEntry(load, unit, "$label weight", KeyboardType.Decimal, onLoad)
-            Text(" × ", color = Palette.textSecondary)
-            SetEntry(reps, "reps", "$label reps", KeyboardType.Number, onReps)
+        Box(
+            Modifier.sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
+                .clickable(role = Role.Button, onClickLabel = "Set options", onClick = onOptions)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(number?.toString() ?: "W", color = Palette.textSecondary)
         }
+        SetEntry(load, unit, "$label weight", KeyboardType.Decimal, onLoad, Modifier.weight(1f), TextAlign.End)
+        Text("×", Modifier.padding(horizontal = Metrics.space8), color = Palette.textSecondary)
+        SetEntry(reps, "reps", "$label reps", KeyboardType.Number, onReps, Modifier.weight(1f), TextAlign.Start)
         val ink = if (completed) Palette.active.accent else Palette.textSecondary
         Box(
             Modifier.size(Metrics.minTouchTarget)
@@ -82,19 +81,27 @@ private fun SetEntry(
     label: String,
     keyboard: KeyboardType,
     onChange: (String) -> Unit,
+    modifier: Modifier,
+    alignment: TextAlign,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.widthIn(min = Metrics.minTouchTarget, max = 112.dp)
+        modifier = modifier
             .heightIn(min = Metrics.minTouchTarget)
             .semantics { contentDescription = label },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        textStyle = MaterialTheme.typography.titleMedium.copy(color = Palette.textPrimary),
+        textStyle = MaterialTheme.typography.titleMedium.copy(color = Palette.textPrimary, textAlign = alignment),
         decorationBox = { field ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f, fill = false)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.minTouchTarget),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.weight(1f, fill = alignment == TextAlign.End),
+                    contentAlignment = if (alignment == TextAlign.End) Alignment.CenterEnd else Alignment.CenterStart,
+                ) {
                     if (value.isEmpty()) {
                         Text("Add", color = Palette.textSecondary, textDecoration = TextDecoration.Underline)
                     }

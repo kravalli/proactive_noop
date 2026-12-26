@@ -22,6 +22,36 @@ class LiftPlanStoreTest {
     private val row = LiftPlanStore.Target("Custom row", 2, 6, 6, null, null)
 
     @Test
+    fun exerciseCompletionAndOvertimeFollowTheSavedRowsAndDeadline() {
+        val warmup = StrengthRow(warmup = true, reps = "10", done = true)
+        val working = StrengthRow(reps = "8")
+        val page = StrengthPage(name = "Press", rows = listOf(warmup, working))
+        val state = StrengthState(listOf(page), 1.0, restUntil = 90_000, restOwner = warmup.id)
+        assertTrue(!page.complete && !page.copy(rows = emptyList()).complete)
+        val completed = state.edit(page.id, working.id) { it.copy(done = true) }
+        assertTrue(completed.pages.single().complete)
+        assertTrue(completed.complete)
+        assertTrue(!completed.copy(pages = emptyList()).complete)
+        val next = StrengthPage(name = "Row", rows = listOf(StrengthRow(reps = "12")))
+        val twoExercises = completed.copy(pages = listOf(completed.pages.single(), next))
+        assertTrue(!twoExercises.complete)
+        val lastChecked = twoExercises.edit(next.id, next.rows.single().id) { it.copy(done = true) }
+        assertTrue(lastChecked.complete)
+        assertTrue(!lastChecked.edit(page.id, warmup.id) { it.copy(done = false) }.complete)
+        assertTrue(!completed.edit(page.id, working.id) { it.copy(done = false) }.pages.single().complete)
+        val finished = completed.pages.single()
+        assertTrue(!finished.copy(rows = finished.rows + StrengthRow()).complete)
+        val restored = StrengthState.decode(state.encode())
+        assertEquals(1L, restored.restSeconds(89_999))
+        assertEquals(0L, restored.restSeconds(90_000))
+        assertEquals(-1L, restored.restSeconds(91_000))
+        assertEquals(-2L, restored.restSeconds(92_000))
+        assertEquals(13L, restored.adjustRest(15).restSeconds(92_000))
+        assertEquals(-17L, restored.adjustRest(-15).restSeconds(92_000))
+        assertNull(restored.edit(page.id, warmup.id) { it.copy(done = false) }.restSeconds(92_000))
+    }
+
+    @Test
     fun planNamesTemplatePositionsAndExerciseTargetsPersist() = runBlocking {
         val name = "lift-plan-persistence-test.db"
         context.deleteDatabase(name)
@@ -33,7 +63,7 @@ class LiftPlanStoreTest {
                     val store = LiftPlanStore(db, prefs)
                     id = store.savePlan(null, "Strength")
                     store.saveTemplate(id, null, "Upper A", listOf(press, row))
-                    store.saveTemplate(id, null, "Upper B", listOf(row))
+                    store.saveTemplate(id, null, "Upper B", listOf(row.copy(low = null, high = null)))
                     val templates = store.templates(id).first()
                     store.moveTemplate(id, templates[1].id, -1)
                     store.saveTemplate(id, templates[0].id, "Upper A", listOf(row, press))
@@ -48,6 +78,7 @@ class LiftPlanStoreTest {
                     assertEquals("New strength", store.plans().first().single().name)
                     val templates = store.templates(id).first()
                     assertEquals(listOf("Upper B", "Upper A"), templates.map { it.name })
+                    assertEquals(listOf(row.copy(low = null, high = null)), store.targets(templates[0].id))
                     assertEquals(listOf(row, press), store.targets(templates[1].id))
                     assertEquals(listOf("Custom row", "Press"), store.exerciseNames())
                     store.removeTemplate(id, templates[0].id)

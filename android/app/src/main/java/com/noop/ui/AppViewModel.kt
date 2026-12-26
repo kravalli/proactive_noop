@@ -1801,7 +1801,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return strengthDefaults(appContext, com.noop.data.StrengthPage(
             name = name, catalogId = catalog, rest = target?.rest,
             rows = List(target?.warmups ?: 0) { com.noop.data.StrengthRow(warmup = true) } + rows,
-            target = target?.let { "${it.low}–${it.high} reps" }.orEmpty(),
             previous = date, alternatives = target?.alternatives.orEmpty(),
         ))
     }

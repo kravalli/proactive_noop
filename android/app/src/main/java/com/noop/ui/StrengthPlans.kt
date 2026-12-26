@@ -417,8 +417,7 @@ private fun PlanField(value: String, edit: (String) -> Unit, label: Int, keyboar
 @Composable
 private fun TargetDescription(target: LiftPlanStore.Target) {
     Text(target.exercise, style = NoopType.headline)
-    val reps = if (target.low == target.high) target.low.toString() else "${target.low}–${target.high}"
-    Text(stringResource(R.string.lift_plans_target_summary, target.sets, reps))
+    Text("${stringResource(R.string.lift_plans_sets)} · ${target.sets}")
     target.kg?.let { Text(stringResource(R.string.lift_plans_kg_value, formatPlanWeight(it))) }
     target.rest?.let { Text(stringResource(R.string.lift_plans_rest_value, it)) }
 }
@@ -439,13 +438,11 @@ private fun TargetEditor(prompt: TargetPrompt, cancel: () -> Unit, save: (LiftPl
     var alternatives by remember { mutableStateOf(current?.alternatives.orEmpty()) }
     var name by remember { mutableStateOf(current?.exercise.orEmpty()) }
     var sets by remember { mutableStateOf(current?.sets?.toString().orEmpty()) }
-    var low by remember { mutableStateOf(current?.low?.toString().orEmpty()) }
-    var high by remember { mutableStateOf(current?.high?.takeIf { it != current.low }?.toString().orEmpty()) }
     var kg by remember { mutableStateOf(current?.kg?.let(::formatPlanWeight).orEmpty()) }
     var rest by remember { mutableStateOf(current?.rest?.toString().orEmpty()) }
     val parsed = runCatching {
-        LiftPlanStore.Target(name.trim(), sets.trim().toInt(), low.trim().toInt(),
-            high.trim().takeIf(String::isNotEmpty)?.toInt() ?: low.trim().toInt(),
+        val existing = current?.takeIf { it.exercise == name.trim() && it.catalogId == catalog }
+        LiftPlanStore.Target(name.trim(), sets.trim().toInt(), existing?.low, existing?.high,
             optionalKg(kg), rest.trim().takeIf(String::isNotEmpty)?.toInt(), catalog,
             warmups.ifBlank { "0" }.toInt().also { require(it in 0..100) }, alternatives)
     }.getOrNull()
@@ -479,8 +476,6 @@ private fun TargetEditor(prompt: TargetPrompt, cancel: () -> Unit, save: (LiftPl
                 }
                 TextButton(onClick = { alternative = true; picker = true }) { Text("Add alternative") }
                 PlanField(sets, { sets = it }, R.string.lift_plans_sets, KeyboardType.Number)
-                PlanField(low, { low = it }, R.string.lift_plans_reps_low, KeyboardType.Number)
-                PlanField(high, { high = it }, R.string.lift_plans_reps_high, KeyboardType.Number)
                 PlanField(kg, { kg = it }, R.string.lift_plans_weight, KeyboardType.Decimal)
                 PlanField(rest, { rest = it }, R.string.lift_plans_rest, KeyboardType.Number)
             }

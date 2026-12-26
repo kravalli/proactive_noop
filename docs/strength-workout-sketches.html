@@ -35,18 +35,24 @@
   .rail a:first-child { color:var(--mint); background:var(--tint) }
   .pages { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:16px; scrollbar-width:thin }
   .exercise { flex:0 0 100%; scroll-snap-align:start; min-width:0; display:grid; gap:10px; align-content:start }
-  .set { display:grid; grid-template-columns:36px 1fr 16px 1fr 48px; align-items:center; gap:5px; min-height:50px; font-size:19px; font-weight:550 }
+  .set { display:grid; grid-template-columns:48px 1fr auto 1fr 48px; align-items:center; min-height:50px; font-size:19px; font-weight:550 }
   .set span:first-child { color:var(--muted); font-size:15px; font-weight:500; text-align:center }
-  .set span:nth-child(2) { text-align:right; padding-right:6px }
-  .set span:nth-child(4) { padding-left:6px }
+  .set span:nth-child(2) { text-align:right }
+  .set .cross { padding-inline:8px }
   .set small, .set .cross, .set .hint { color:var(--muted); font-size:14px; font-weight:400 }
   .set .hint { text-decoration:underline; text-underline-offset:6px }
   .set [role="img"] { display:grid; place-items:center; min-height:48px }
   .set [role="img"]::before { content:""; width:14px; height:14px; border:1px solid var(--muted); border-radius:50% }
   .set.done [role="img"]::before { width:13px; height:6px; border:solid var(--mint); border-width:0 0 2px 2px; border-radius:0; transform:translateY(-2px) rotate(-45deg) }
-  .timer { display:flex; gap:10px; align-items:center; padding:12px; border-radius:16px; background:var(--tint) }
-  .timer strong { color:var(--mint); font-size:24px }
-  .timer div { margin-right:auto }
+  .timer { align-self:center; text-align:center; padding:8px 24px; border-radius:18px; background:var(--tint) }
+  .timer strong { color:var(--text); font-size:28px }
+  .timer.overtime { background:var(--raised) }
+  details { position:relative }
+  summary { cursor:pointer; list-style:none; padding:8px; color:var(--text) }
+  summary::-webkit-details-marker { display:none }
+  .options { position:absolute; z-index:2; right:0; top:100%; min-width:178px; padding:12px; border-radius:14px; background:var(--raised); border:1px solid var(--line); line-height:2 }
+  .timer .options { top:auto; bottom:100%; left:50%; transform:translateX(-50%); min-width:115px }
+  .exercise .row details { margin-left:auto }
   .line { border-top:1px solid var(--line); padding-top:14px }
   .list { display:grid; gap:12px }
   .label { font-size:14px; color:var(--muted) }
@@ -83,13 +89,12 @@
           <div class="tag"><strong>128</strong> bpm<br><small>Zone 2</small></div>
         </div>
         <nav class="rail" aria-label="Exercise sketches">
-          <a class="pill" href="#bench">Bench press</a><a class="pill" href="#row">Row</a><a class="pill" href="#raise">Lateral raise</a>
+          <a class="pill" href="#bench">Bench press</a><a class="pill" href="#row">Row <span class="mint" aria-label="Completed">✓</span></a><a class="pill" href="#raise">Lateral raise</a>
         </nav>
         <div class="pages">
           <article class="exercise" id="bench">
-            <div class="row"><h3>Bench press</h3><small>1 of 3</small></div>
+            <div class="row"><h3>Bench press</h3><details><summary aria-label="Workout options">⋮</summary><div class="options">Workout note<br>Add exercise<br>Rest settings<br>Pause<br>Finish<br>Discard</div></details><small>1 of 3</small></div>
             <small>Last time · 60 kg × 8 · 8 Dec</small>
-            <small>Plan · 3 sets of 8–10 reps</small>
             <div class="row mint"><span>History</span><span>Notes</span><span>Swap exercise</span></div>
             <div class="set done"><span aria-label="Warm-up">W</span><span>30 <small>kg</small></span><span class="cross">×</span><span>10 <small>reps</small></span><span role="img" aria-label="Completed"></span></div>
             <div class="set done"><span>1</span><span>60 <small>kg</small></span><span class="cross">×</span><span>8 <small>reps</small></span><span role="img" aria-label="Completed"></span></div>
@@ -98,26 +103,23 @@
             <div class="row mint"><span>+ Warm-up</span><span>+ Set</span></div>
           </article>
           <article class="exercise" id="row">
-            <div class="row"><h3>Row</h3><small>2 of 3</small></div>
+            <div class="row"><h3>Row</h3><details><summary aria-label="Workout options">⋮</summary><div class="options">Workout note<br>Add exercise<br>Rest settings<br>Pause<br>Finish<br>Discard</div></details><small>2 of 3</small></div>
             <small>Last time · 45 kg × 10 · 8 Dec</small>
-            <small>Plan · 2 sets of 10–12 reps</small>
             <div class="row mint"><span>History</span><span>Notes</span><span>Swap exercise</span></div>
-            <div class="set"><span>1</span><span>45 <small>kg</small></span><span class="cross">×</span><span class="hint">Enter</span><span role="img" aria-label="Pending"></span></div>
-            <div class="set"><span>2</span><span>45 <small>kg</small></span><span class="cross">×</span><span class="hint">Enter</span><span role="img" aria-label="Pending"></span></div>
+            <div class="set done"><span>1</span><span>45 <small>kg</small></span><span class="cross">×</span><span>10 <small>reps</small></span><span role="img" aria-label="Completed"></span></div>
+            <div class="set done"><span>2</span><span>45 <small>kg</small></span><span class="cross">×</span><span>9 <small>reps</small></span><span role="img" aria-label="Completed"></span></div>
             <div class="row mint"><span>+ Warm-up</span><span>+ Set</span></div>
           </article>
           <article class="exercise" id="raise">
-            <div class="row"><h3>Lateral raise</h3><small>3 of 3</small></div>
+            <div class="row"><h3>Lateral raise</h3><details><summary aria-label="Workout options">⋮</summary><div class="options">Workout note<br>Add exercise<br>Rest settings<br>Pause<br>Finish<br>Discard</div></details><small>3 of 3</small></div>
             <small>First session · Enter a weight</small>
-            <small>Plan · 2 sets of 12–15 reps</small>
             <div class="row mint"><span>History</span><span>Notes</span><span>Swap exercise</span></div>
             <div class="set"><span>1</span><span class="hint">Weight</span><span class="cross">×</span><span class="hint">Reps</span><span role="img" aria-label="Pending"></span></div>
             <div class="set"><span>2</span><span class="hint">Weight</span><span class="cross">×</span><span class="hint">Reps</span><span role="img" aria-label="Pending"></span></div>
             <div class="row mint"><span>+ Warm-up</span><span>+ Set</span></div>
           </article>
         </div>
-        <div class="timer bottom"><div><small>Bench press · Rest</small><br><strong>01:26</strong></div><span class="pill">−15 s</span><span class="pill">+15 s</span><span>Skip</span></div>
-        <div class="row"><span class="muted">Pause workout</span><strong class="mint">Finish</strong></div>
+        <details class="timer overtime bottom"><summary><small>Overtime</small><br><strong>−0:12</strong></summary><div class="options">−15 s<br>+15 s</div></details>
       </div>
     </section>
     <section>

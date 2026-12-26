@@ -101,13 +101,15 @@ internal class LiftPlanStore(
     private val dao = db.liftPlanDao()
     private val sessions = db.liftWorkoutImportDao()
 
-    data class Target(val exercise: String, val sets: Int, val low: Int, val high: Int, val kg: Double?, val rest: Int?,
+    data class Target(val exercise: String, val sets: Int, val low: Int?, val high: Int?, val kg: Double?, val rest: Int?,
         val catalogId: String? = null, val warmups: Int = 0, val alternatives: List<String> = emptyList(),
     ) {
         fun details() = JSONObject().put("catalog", catalogId).put("warmups", warmups)
             .put("alternatives", JSONArray(alternatives))
         init {
-            require(exercise.isNotBlank() && sets > 0 && low > 0 && high >= low)
+            require(exercise.isNotBlank() && sets > 0)
+            require(low == null || low > 0)
+            require(high == null || (low != null && high >= low))
             require(kg == null || kg.isFinite() && kg >= 0)
             require(rest == null || rest >= 0)
             require(warmups in 0..100)
@@ -173,7 +175,7 @@ internal class LiftPlanStore(
     suspend fun targets(programId: String): List<Target> = dao.targets(programId).map {
         val details = it.strengthDetails?.let(::JSONObject)
         val alternatives = details?.optJSONArray("alternatives")
-        Target(it.exercise, it.targetSets ?: 1, it.targetRepsLow ?: 1, it.targetRepsHigh ?: it.targetRepsLow ?: 1,
+        Target(it.exercise, it.targetSets ?: 1, it.targetRepsLow, it.targetRepsHigh,
             it.targetWeightKg, it.restSec, details?.optString("catalog")?.ifBlank { null },
             details?.optInt("warmups") ?: 0,
             List(alternatives?.length() ?: 0) { index -> checkNotNull(alternatives).getString(index) })
@@ -267,7 +269,7 @@ internal class LiftPlanStore(
         check(draft.id == id)
         val targets = state.pages.mapIndexed { index, page ->
             val previous = draft.targets.getOrNull(index)?.takeIf { it.exercise == page.name }
-            previous ?: Target(page.name, page.rows.size.coerceAtLeast(1), 1, 1, null, page.rest)
+            previous ?: Target(page.name, page.rows.size.coerceAtLeast(1), null, null, null, page.rest)
         }
         draft.copy(strength = state, targets = targets, actual = state.actuals()).also(::writeDraft)
     }
@@ -392,7 +394,9 @@ private object LiftPlanDraftCodec {
                 val details = row.optJSONObject("details")
                 val alternatives = details?.optJSONArray("alternatives")
                 LiftPlanStore.Target(
-                    row.getString("exercise"), row.getInt("sets"), row.getInt("low"), row.getInt("high"),
+                    row.getString("exercise"), row.getInt("sets"),
+                    if (row.isNull("low")) null else row.getInt("low"),
+                    if (row.isNull("high")) null else row.getInt("high"),
                     if (row.isNull("kg")) null else row.getDouble("kg"),
                     if (row.isNull("rest")) null else row.getInt("rest"),
                     details?.optString("catalog")?.ifBlank { null }, details?.optInt("warmups") ?: 0,
