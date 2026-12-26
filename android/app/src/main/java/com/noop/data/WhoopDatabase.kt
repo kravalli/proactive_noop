@@ -68,7 +68,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WorkoutGoalTarget::class,
         WorkoutGoalInterval::class,
     ],
-    version = 44,
+    version = 46,
     // #775: ON so Room's KSP processor writes the generated schema (every table's exact `CREATE TABLE`,
     // columns in declaration order with affinity/NOT NULL/default, PK and indices) as JSON. That export
     // is what lets a plain JVM test — no device, no Robolectric — read Android's REAL schema and compare
@@ -91,7 +91,7 @@ abstract class WhoopDatabase : RoomDatabase() {
         const val DB_NAME = "noop_whoop.db"
         /** Room schema version — MUST equal the `@Database(version = …)` above. Surfaced in the backup
          *  manifest (#1410) so an export states its schema. Bump both together on a migration. */
-        const val SCHEMA_VERSION = 44
+        const val SCHEMA_VERSION = 46
 
         @Volatile
         private var instance: WhoopDatabase? = null
@@ -1218,6 +1218,22 @@ abstract class WhoopDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_45_46 = object : Migration(45, 46) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE liftProgramItem ADD COLUMN strengthDetails TEXT")
+                db.execSQL("ALTER TABLE liftSet ADD COLUMN strengthDetails TEXT")
+            }
+        }
+
+        internal val MIGRATION_44_45 = object : Migration(44, 45) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE liftSession ADD COLUMN workoutDeviceId TEXT")
+                db.execSQL("ALTER TABLE liftSession ADD COLUMN workoutStartTs INTEGER")
+                db.execSQL("ALTER TABLE liftSession ADD COLUMN workoutSport TEXT")
+                db.execSQL("ALTER TABLE liftSession ADD COLUMN strengthDetails TEXT")
+            }
+        }
+
         internal val MIGRATION_43_44 = object : Migration(43, 44) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Two Android builds shipped different v43 shapes. Preserve either one and
@@ -1286,7 +1302,7 @@ abstract class WhoopDatabase : RoomDatabase() {
             MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
             MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-            MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44,
+            MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46,
         )
 
         private fun build(appContext: Context): WhoopDatabase =

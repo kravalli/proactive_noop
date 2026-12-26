@@ -1208,6 +1208,20 @@ extension WhoopStore {
                 CREATE INDEX idx_liftPlanWorkout_program ON liftPlanWorkout (programId);
                 """)
         }
+        migrator.registerMigration("v51-strength-session") { db in
+            try db.execute(sql: """
+                ALTER TABLE liftSession ADD COLUMN workoutDeviceId TEXT;
+                ALTER TABLE liftSession ADD COLUMN workoutStartTs INTEGER;
+                ALTER TABLE liftSession ADD COLUMN workoutSport TEXT;
+                ALTER TABLE liftSession ADD COLUMN strengthDetails TEXT;
+                """)
+        }
+        migrator.registerMigration("v52-strength-exercises") { db in
+            try db.execute(sql: """
+                ALTER TABLE liftProgramItem ADD COLUMN strengthDetails TEXT;
+                ALTER TABLE liftSet ADD COLUMN strengthDetails TEXT;
+                """)
+        }
         return migrator
     }
 }

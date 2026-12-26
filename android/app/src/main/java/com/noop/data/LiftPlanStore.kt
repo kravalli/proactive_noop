@@ -72,6 +72,14 @@ interface LiftPlanDao {
     @Query("SELECT * FROM liftSession WHERE deviceId = :owner AND endTs IS NOT NULL ORDER BY startTs DESC, id")
     fun completed(owner: String): Flow<List<LiftSessionRow>>
 
+    @Query("""
+        SELECT s.* FROM liftSession s JOIN liftSet t ON s.id = t.sessionId
+        WHERE s.deviceId IN ('local-strength', 'alpha-progression') AND s.endTs IS NOT NULL
+            AND t.exercise = :name AND s.startTs < :before
+        GROUP BY s.id ORDER BY s.startTs DESC, s.id
+    """)
+    suspend fun exerciseHistory(name: String, before: Long): List<LiftSessionRow>
+
     @Query("SELECT * FROM liftSession WHERE id = :id")
     suspend fun session(id: String): LiftSessionRow?
 
@@ -93,11 +101,18 @@ internal class LiftPlanStore(
     private val dao = db.liftPlanDao()
     private val sessions = db.liftWorkoutImportDao()
 
-    data class Target(val exercise: String, val sets: Int, val low: Int, val high: Int, val kg: Double?, val rest: Int?) {
+    data class Target(val exercise: String, val sets: Int, val low: Int?, val high: Int?, val kg: Double?, val rest: Int?,
+        val catalogId: String? = null, val warmups: Int = 0, val alternatives: List<String> = emptyList(),
+    ) {
+        fun details() = JSONObject().put("catalog", catalogId).put("warmups", warmups)
+            .put("alternatives", JSONArray(alternatives))
         init {
-            require(exercise.isNotBlank() && sets > 0 && low > 0 && high >= low)
+            require(exercise.isNotBlank() && sets > 0)
+            require(low == null || low > 0)
+            require(high == null || (low != null && high >= low))
             require(kg == null || kg.isFinite() && kg >= 0)
             require(rest == null || rest >= 0)
+            require(warmups in 0..100)
         }
     }
 
@@ -115,16 +130,55 @@ internal class LiftPlanStore(
         val started: Long,
         val targets: List<Target>,
         val actual: List<Actual>,
+        val strength: StrengthState? = null,
     )
 
     fun plans() = dao.plans(OWNER)
     fun templates(planId: String) = dao.templates(planId, OWNER)
     fun completed() = dao.completed(OWNER)
     suspend fun exerciseNames() = dao.exerciseNames()
+    data class Performance(val session: LiftSessionRow, val sets: List<LiftSetEntity>)
+
+    private fun identity(name: String, catalogId: String?) = catalogId?.let { "catalog:$it" } ?: "local:$name"
+
+    fun cue(name: String, catalogId: String?): String =
+        prefs.getString("cue:${identity(name, catalogId)}", "").orEmpty()
+
+    fun pinCue(name: String, catalogId: String?, value: String) {
+        prefs.edit().putString("cue:${identity(name, catalogId)}", value).apply()
+    }
+
+    fun linkedNames(name: String, catalogId: String?): Set<String> =
+        prefs.getStringSet("aliases:${identity(name, catalogId)}", emptySet()).orEmpty().toSet()
+
+    fun linkName(name: String, catalogId: String?, alias: String) {
+        val key = "aliases:${identity(name, catalogId)}"
+        prefs.edit().putStringSet(key, linkedNames(name, catalogId) + alias).apply()
+    }
+
+    suspend fun history(name: String, catalogId: String?, before: Long): List<Performance> {
+        val aliases = linkedNames(name, catalogId)
+        val candidates = (aliases + name).flatMap { dao.exerciseHistory(it, before) }
+            .distinctBy { it.id }.sortedWith(compareByDescending<LiftSessionRow> { it.startTs }.thenBy { it.id })
+        return candidates.mapNotNull { session ->
+            val matching = sessions.sets(session.id).filter {
+                val id = it.strengthDetails?.let(::JSONObject)?.optString("catalog").orEmpty()
+                (it.exercise == name && id == catalogId.orEmpty()) || (it.exercise in aliases && id.isEmpty())
+            }
+            if (matching.isEmpty()) null else Performance(session, matching)
+        }
+    }
+
+    suspend fun fullSession(id: String) = sessions.sets(id)
+
     suspend fun actualSets(sessionId: String) = dao.actualSets(sessionId, OWNER)
     suspend fun targets(programId: String): List<Target> = dao.targets(programId).map {
-        Target(it.exercise, it.targetSets ?: 1, it.targetRepsLow ?: 1, it.targetRepsHigh ?: it.targetRepsLow ?: 1,
-            it.targetWeightKg, it.restSec)
+        val details = it.strengthDetails?.let(::JSONObject)
+        val alternatives = details?.optJSONArray("alternatives")
+        Target(it.exercise, it.targetSets ?: 1, it.targetRepsLow, it.targetRepsHigh,
+            it.targetWeightKg, it.restSec, details?.optString("catalog")?.ifBlank { null },
+            details?.optInt("warmups") ?: 0,
+            List(alternatives?.length() ?: 0) { index -> checkNotNull(alternatives).getString(index) })
     }
 
     suspend fun savePlan(id: String?, name: String): String = db.withTransaction {
@@ -156,7 +210,7 @@ internal class LiftPlanStore(
             dao.putTargets(targets.mapIndexed { index, target ->
                 LiftProgramItemRow(
                     newId(), OWNER, program.id, index, target.exercise.trim(), target.sets,
-                    target.low, target.high, targetWeightKg = target.kg, restSec = target.rest,
+                    target.low, target.high, targetWeightKg = target.kg, restSec = target.rest, strengthDetails = target.details().toString(),
                 )
             })
             dao.rememberExercises(targets.map { it.exercise.trim() }.distinct().map {
@@ -191,6 +245,11 @@ internal class LiftPlanStore(
 
     suspend fun activeDraft(): Draft? = withDraftLock { openDraft() }
 
+    suspend fun startFreehand(): Draft = withDraftLock {
+        check(openDraft() == null)
+        Draft(newId(), "", "", now(), emptyList(), emptyList()).also(::writeDraft)
+    }
+
     suspend fun start(planId: String, programId: String): Draft = withDraftLock {
         check(openDraft() == null)
         val draft = db.withTransaction {
@@ -203,6 +262,16 @@ internal class LiftPlanStore(
         }
         writeDraft(draft)
         draft
+    }
+
+    suspend fun saveStrength(id: String, state: StrengthState): Draft = withDraftLock {
+        val draft = checkNotNull(openDraft())
+        check(draft.id == id)
+        val targets = state.pages.mapIndexed { index, page ->
+            val previous = draft.targets.getOrNull(index)?.takeIf { it.exercise == page.name }
+            previous ?: Target(page.name, page.rows.size.coerceAtLeast(1), null, null, null, page.rest)
+        }
+        draft.copy(strength = state, targets = targets, actual = state.actuals()).also(::writeDraft)
     }
 
     suspend fun log(draftId: String, actual: Actual): Draft = withDraftLock {
@@ -218,7 +287,7 @@ internal class LiftPlanStore(
         writeDraft(null)
     }
 
-    suspend fun finish(draftId: String): LiftSessionRow = withDraftLock {
+    suspend fun finish(draftId: String, workout: WorkoutRow? = null): LiftSessionRow = withDraftLock {
         val existing = dao.session(draftId)
         if (existing != null) {
             check(existing.deviceId == OWNER && existing.endTs != null)
@@ -226,12 +295,22 @@ internal class LiftPlanStore(
             existing
         } else {
             val draft = checkNotNull(readDraft()).also { check(it.id == draftId && it.actual.isNotEmpty()) }
+            val completed = draft.strength?.pages?.flatMap { page -> page.rows.filter { it.done } }
             val row = LiftSessionRow(
+                note = draft.strength?.note?.ifBlank { null },
+                strengthDetails = draft.strength?.let { state ->
+                    state.copy(pages = state.pages.map { page ->
+                        page.copy(rows = page.rows.filter { it.done })
+                    }.filter { it.rows.isNotEmpty() }, selected = 0, restUntil = 0, restOwner = "").encode().toString()
+                },
                 id = draft.id, deviceId = OWNER, startTs = draft.started,
                 endTs = now().coerceAtLeast(draft.started), sport = "Strength",
-                programId = draft.programId, programName = draft.name,
+                programId = draft.programId.ifEmpty { null }, programName = draft.name.ifEmpty { null },
+                workoutDeviceId = workout?.deviceId, workoutStartTs = workout?.startTs,
+                workoutSport = workout?.sport,
             )
             db.withTransaction {
+                if (workout != null) db.whoopDao().upsertWorkouts(listOf(workout))
                 sessions.insertSessions(listOf(row))
                 val counts = mutableMapOf<Int, Int>()
                 sessions.insertSets(draft.actual.mapIndexed { ordinal, actual ->
@@ -241,6 +320,11 @@ internal class LiftPlanStore(
                         id = "${draft.id}:$ordinal", deviceId = OWNER, sessionId = draft.id, ord = ordinal,
                         exercise = draft.targets[actual.exercise].exercise, setIndex = count,
                         weightKg = actual.kg, reps = actual.reps,
+                        isWarmup = completed?.get(ordinal)?.warmup ?: false,
+                        note = draft.strength?.pages?.get(actual.exercise)?.note?.ifBlank { null },
+                        strengthDetails = draft.strength?.pages?.get(actual.exercise)?.let { page ->
+                            JSONObject().put("catalog", page.catalogId).put("page", page.id).toString()
+                        },
                     )
                 })
             }
@@ -282,6 +366,7 @@ internal class LiftPlanStore(
 
 private object LiftPlanDraftCodec {
     fun encode(draft: LiftPlanStore.Draft): String = JSONObject()
+        .put("strength", draft.strength?.encode())
         .put("version", 1)
         .put("id", draft.id)
         .put("program", draft.programId)
@@ -289,6 +374,7 @@ private object LiftPlanDraftCodec {
         .put("started", draft.started)
         .put("targets", JSONArray(draft.targets.map {
             JSONObject().put("exercise", it.exercise).put("sets", it.sets)
+                .put("details", it.details())
                 .put("low", it.low).put("high", it.high).put("kg", it.kg).put("rest", it.rest)
         }))
         .put("actual", JSONArray(draft.actual.map {
@@ -305,10 +391,16 @@ private object LiftPlanDraftCodec {
             record.getString("id"), record.getString("program"), record.getString("name"), record.getLong("started"),
             List(targets.length()) { index ->
                 val row = targets.getJSONObject(index)
+                val details = row.optJSONObject("details")
+                val alternatives = details?.optJSONArray("alternatives")
                 LiftPlanStore.Target(
-                    row.getString("exercise"), row.getInt("sets"), row.getInt("low"), row.getInt("high"),
+                    row.getString("exercise"), row.getInt("sets"),
+                    if (row.isNull("low")) null else row.getInt("low"),
+                    if (row.isNull("high")) null else row.getInt("high"),
                     if (row.isNull("kg")) null else row.getDouble("kg"),
                     if (row.isNull("rest")) null else row.getInt("rest"),
+                    details?.optString("catalog")?.ifBlank { null }, details?.optInt("warmups") ?: 0,
+                    List(alternatives?.length() ?: 0) { checkNotNull(alternatives).getString(it) },
                 )
             },
             List(actual.length()) { index ->
@@ -316,6 +408,7 @@ private object LiftPlanDraftCodec {
                 LiftPlanStore.Actual(row.getInt("exercise"), row.getInt("reps"),
                     if (row.isNull("kg")) null else row.getDouble("kg"))
             },
+            record.optJSONObject("strength")?.let(StrengthState::decode),
         )
     }
 }

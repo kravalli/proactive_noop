@@ -104,8 +104,8 @@ completed history. Active drafts are local to the current installation.
 
 From **Workout → Strength plans**, create a named plan and add one or more
 workout templates. Use the up and down controls to order templates and
-exercises. A single rep target uses the minimum field. Fill the optional
-maximum for a range, and add weight in kilograms and rest in seconds if useful.
+exercises. Enter the set count and optionally add weight in kilograms and rest
+in seconds. The logger records the actual reps for each completed set.
 The exercise field offers matches from saved local exercise names.
 
 Start a template, choose **Log set** and enter the reps and optional weight

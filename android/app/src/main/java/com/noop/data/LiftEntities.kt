@@ -116,6 +116,7 @@ data class LiftProgramItemRow(
     val restSec: Int? = null,
     /** The user's own technique cue, stored and shown back verbatim. */
     val note: String? = null,
+    val strengthDetails: String? = null,
 )
 
 /**
@@ -149,6 +150,10 @@ data class LiftSessionRow(
     val note: String? = null,
     @ColumnInfo(defaultValue = "''")
     val importKey: String = "",
+    val workoutDeviceId: String? = null,
+    val workoutStartTs: Long? = null,
+    val workoutSport: String? = null,
+    val strengthDetails: String? = null,
 )
 
 /**
@@ -195,6 +200,7 @@ data class LiftSetEntity(
     val restSec: Int? = null,
     val note: String? = null,
     val importExerciseOrd: Int? = null,
+    val strengthDetails: String? = null,
 )
 
 @Entity(

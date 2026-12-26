@@ -43,6 +43,13 @@ class ActiveWorkoutPersistenceTest {
     // MARK: - round-trip
 
     @Test
+    fun strengthDraftIdentitySurvivesRestart() {
+        val original = snapshot().copy(strengthDraftId = "strength-42")
+        val restored = ActiveWorkoutPersistence.decode(ActiveWorkoutPersistence.encode(original))
+        assertEquals(original, restored)
+    }
+
+    @Test
     fun encodeDecode_roundTripsEveryField() {
         val original = snapshot(pausedAtMs = 1_700_000_120_000L, pausedDurationMs = 45_000L)
         val decoded = ActiveWorkoutPersistence.decode(ActiveWorkoutPersistence.encode(original))

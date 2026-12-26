@@ -81,6 +81,14 @@ fun StartWorkoutSheet(vm: AppViewModel, onDismiss: () -> Unit) {
         showLiveWorkout = true
     }
 
+    var chooseStrength by remember { mutableStateOf(false) }
+    if (chooseStrength) {
+        StrengthStart(vm, selected, { chooseStrength = false }) {
+            chooseStrength = false
+            showLiveWorkout = true
+        }
+        return
+    }
     if (showLiveWorkout) {
         Dialog(
             onDismissRequest = { showLiveWorkout = false; onDismiss() },
@@ -136,7 +144,9 @@ fun StartWorkoutSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 // #297: a confirmed start is a real selection — fold it into the recents (recorded even
                 // if the GPS permission is then denied; the workout still starts route-less, #101).
                 RecentSportsPrefs.record(context, selected.name)
-                if (gpsOn) {
+                if (selected.name == "Strength") {
+                    chooseStrength = true
+                } else if (gpsOn) {
                     startWithGps() // requests location, then starts + opens live workout in the callback (#101)
                 } else {
                     vm.startWorkout(selected, gpsEnabled = false)
