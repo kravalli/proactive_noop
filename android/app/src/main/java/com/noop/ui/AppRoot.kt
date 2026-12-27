@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
@@ -1194,16 +1196,13 @@ private fun GlassBottomBar(
     onTabSelected: (Destination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val barShape = RoundedCornerShape(Metrics.cornerSm)
+    val barShape = RoundedCornerShape(Metrics.bottomBarRadius)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Clear the gesture-nav bar (home indicator) first, then add breathing room so the capsule
-            // floats free of the bottom edge rather than jamming against it — iOS clears the home-indicator
-            // safe area + 4pt; here navigationBarsPadding + 12dp gives the same lift.
             .navigationBarsPadding()
             .padding(horizontal = Metrics.space16)
-            .padding(top = 4.dp, bottom = Metrics.space12),
+            .padding(top = Metrics.space4, bottom = Metrics.space4),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -1226,20 +1225,15 @@ private fun GlassBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup()
-                    // Scaling the PADDING and the slot contents grows the bar honestly - the touch
-                    // targets grow with it, and `barHeight` is measured afterwards so screens keep
-                    // clearing the bar at any size. A graphics scale would blur it and leave the hit
-                    // areas behind.
-                    .padding(horizontal = 8.dp, vertical = 7.dp * BottomBarStyleStore.scale),
+                    .height(IntrinsicSize.Max),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 primaryTabs.forEach { tab ->
                     BarSlot(
                         icon = tab.icon,
                         label = stringResource(tab.labelRes),
                         active = selected == tab.dest,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         onClick = { onTabSelected(tab.dest) },
                     )
                 }
@@ -1248,8 +1242,6 @@ private fun GlassBottomBar(
     }
 }
 
-/** One nav slot: an icon over a small label. Active = gold accent (semibold), inactive = textSecondary.
- *  No selection pill, no glow — just the colour swap, matching the iOS bar. */
 @Composable
 private fun BarSlot(
     icon: ImageVector,
@@ -1261,14 +1253,10 @@ private fun BarSlot(
     val tint = if (active) Palette.onTint(Palette.accent, Palette.accentMuted) else Palette.textSecondary
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(Metrics.actionRadius)
+    val shape = RoundedCornerShape(Metrics.bottomBarSelectionRadius)
     Column(
         modifier = modifier
             .sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
-            .then(if (active) Modifier.tealEdge() else Modifier)
-            .clip(shape)
-            .then(if (active) Modifier.background(Palette.accentMuted, shape) else Modifier)
-            .then(if (focused) Modifier.border(Metrics.space2, Palette.textPrimary, shape) else Modifier)
             .selectable(
                 selected = active,
                 role = Role.Tab,
@@ -1276,9 +1264,14 @@ private fun BarSlot(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(vertical = Metrics.space4 * BottomBarStyleStore.scale),
+            // Keep the entire slot tappable, including the uniform inset around the selection.
+            .padding(Metrics.bottomBarInset)
+            .clip(shape)
+            .then(if (active) Modifier.background(Palette.accentMuted, shape) else Modifier)
+            .then(if (focused) Modifier.border(Metrics.space2, Palette.textPrimary, shape) else Modifier)
+            .padding(vertical = Metrics.space2 * BottomBarStyleStore.scale),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Metrics.space4, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(Metrics.space2, Alignment.CenterVertically),
     ) {
         // Icon and label scale together with the padding above, so the slot grows as one piece rather
         // than a bigger box around the same small glyph.

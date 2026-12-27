@@ -2808,4 +2808,8 @@
     <string name="alpha_import_history_error">Не удалось прочитать сохранённую тренировку.</string>
     <string name="alpha_import_timestamp">%1$s · %2$s</string>
     <string name="alpha_import_source">Импорт из Alpha Progression</string>
+    <string name="key_metric_in_range">В диапазоне</string>
+    <string name="key_metric_outside">Вне диапазона</string>
+    <string name="key_metric_no_range">Нет диапазона</string>
+    <string name="key_metric_learning">Обучение</string>
 </resources>

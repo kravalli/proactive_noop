@@ -2903,4 +2903,8 @@
     <string name="alpha_import_set">Série %1$d · Reps.: %2$d</string>
     <string name="alpha_import_loaded_set">Série %1$d · Reps.: %2$d · %3$s %4$s</string>
     <string name="alpha_import_history_error">Não foi possível ler o treino guardado.</string>
+    <string name="key_metric_in_range">No intervalo</string>
+    <string name="key_metric_outside">Fora do intervalo</string>
+    <string name="key_metric_no_range">Sem intervalo</string>
+    <string name="key_metric_learning">A aprender</string>
 </resources>

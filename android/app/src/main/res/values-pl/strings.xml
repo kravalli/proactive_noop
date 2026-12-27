@@ -2929,4 +2929,8 @@
     <string name="alpha_import_history_error">Nie udało się odczytać zapisanego treningu.</string>
     <string name="alpha_import_timestamp">%1$s · %2$s</string>
     <string name="alpha_import_source">Import z Alpha Progression</string>
+    <string name="key_metric_in_range">W zakresie</string>
+    <string name="key_metric_outside">Poza zakresem</string>
+    <string name="key_metric_no_range">Brak zakresu</string>
+    <string name="key_metric_learning">Nauka</string>
 </resources>
