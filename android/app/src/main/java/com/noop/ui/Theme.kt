@@ -113,6 +113,13 @@ object Palette {
         AccentColor.WHOOP_BLUE -> (if (isLight) Color(0xFF234F9E) else Color(0xFF60A0E0)).copy(alpha = 0.18f)
         AccentColor.CUSTOM -> AccentColor.parseHex(AccentPrefs.customHex, active.accent).copy(alpha = 0.18f)
     }
+    // Personal range indicators keep the same meaning across chart styles and accent choices.
+    fun keyMetricTint(distance: Float?): Color = when {
+        distance == null -> textTertiary
+        distance == 0f -> active.focusRing
+        else -> lerp(active.keyMetricOrange, active.keyMetricRed, distance)
+    }
+
     val focusRing get() = if (AccentPrefs.color == AccentColor.MINT) active.focusRing else accent
     const val disabledOpacity = 0.45f
 
@@ -451,6 +458,10 @@ object Metrics {
     val cornerXs = 2.dp
     val cornerSm = 12.dp
     val cornerBadge = 6.dp
+    val bottomBarRadius = space16
+    val bottomBarInset = space4
+    // Keep the two corner arcs concentric across the inset.
+    val bottomBarSelectionRadius = bottomBarRadius - bottomBarInset
     val cornerPill = 50.dp
     val todayGaugeDiameter = 88.dp
     val cardPadding = 16.dp

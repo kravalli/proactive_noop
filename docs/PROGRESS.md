@@ -19,6 +19,36 @@ follow-ups in its working tree. Earlier feature records below retain their origi
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
 
+## 011 Today key metrics and bottom navigation
+
+Implementation on codex/011-key-metric-ranges. Full JVM regression reported
+6,829 passed, 6 skipped and zero failures. Full and Demo debug APKs built.
+An incremental run required regenerating the Room schema snapshot with
+kspFullDebugKotlin. Demo TodayDashboardLayoutTest passed on API 34.
+
+- AC-06 — KeyMetricRangeTest passed for both directions, the fade, future
+  exclusion, missing data and stale history. VitalBandsTest and
+  KeyMetricSkinTempTest passed. Demo showed mint HRV, resting HR and respiration.
+  Visual review of an outside-range reading remains open.
+- AC-07 — The seeded grid showed neutral scores, oxygen and weight, empty
+  tracks for missing values and readable status labels. The expanded grid
+  retained its order. Calibration and spoken status require further review.
+- AC-08 — The Compose preview placed Key Metrics first for inspection and
+  restored the saved order afterwards. Reviewed the navigation and tracks in
+  `android/captures/011-key-metrics-dark.png` and
+  `android/captures/011-key-metrics-light.png` at default text size.
+  Enlarged text and independent diff review remain open before acceptance.
+
+### Slim navigation revision
+
+The 16 dp bar radius and 12 dp selection radius share a corner center.
+The default 48 dp bar retains the full touch target with a 4 dp inset
+and a 4 dp bottom gap. API 34 Demo captures of `android/captures/011-nav-Today.png`
+and `android/captures/011-nav-Goals.png` showed a one-pixel variation
+across five sampled angles per end tab. Both debug builds passed. Full JVM
+regression after Room schema regeneration reported 6,829 passed, 6 skipped
+and zero failures. Independent review remains open.
+
 ## 007 finish prompt and set alignment
 
 The three-dot menu now contains Finish. Checking the last pending set across

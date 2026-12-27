@@ -2926,4 +2926,8 @@
     <string name="alpha_import_set">Satz %1$d · Wdh.: %2$d</string>
     <string name="alpha_import_loaded_set">Satz %1$d · Wdh.: %2$d · %3$s %4$s</string>
     <string name="alpha_import_history_error">Das gespeicherte Training konnte nicht gelesen werden.</string>
+    <string name="key_metric_in_range">Im Bereich</string>
+    <string name="key_metric_outside">Außerhalb</string>
+    <string name="key_metric_no_range">Kein Bereich</string>
+    <string name="key_metric_learning">Lernphase</string>
 </resources>

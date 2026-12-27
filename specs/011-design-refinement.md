@@ -11,6 +11,26 @@ NoopType, Components and shared chart/navigation presentation. Preserve routes,
 data, eligibility, accessibility and preferences. Screen restructuring, logger
 tables, guidance copy, new assets, BLE, analytics and persistence are out of scope.
 
+## Today key metrics and bottom navigation
+
+The Today grid uses [FR-002 and FR-003](../docs/REQUIREMENTS.md) and the existing
+Health Monitor personal band. Its status indicators override the per-metric
+chart colors locally. The compact navigation shape applies only to the bottom bar.
+
+- AC-06 — HRV, resting heart rate, respiratory rate and skin temperature use
+  trusted history before the displayed reading. Check both ends of the band,
+  missing nights, carried readings and separate temperature scales. Use mint
+  inside the band and fade from dark orange to red with distance outside.
+  The fade encodes deviation from personal history, with no clinical threshold.
+- AC-07 — Keep scores, counts, weight and population-only blood oxygen neutral.
+  Check missing values, calibration and incomplete or stale baselines. Show
+  status in text and announce it with the value. Preserve units, captions,
+  detail links, ordering and optional trends.
+- AC-08 — Verify the 4 dp indicators and the 48 dp default bar with a 16 dp outer radius
+  and 12 dp selection radius. Check the 4 dp inset along the straight edges and
+  corner arcs on both end tabs. Verify the 4 dp bottom gap, both themes and
+  enlarged text in Demo.
+
 ## Acceptance and verification
 
 - AC-01 — Check shared palette roles and compare Today and Trends HRV in Demo.

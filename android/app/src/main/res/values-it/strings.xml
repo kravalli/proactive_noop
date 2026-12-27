@@ -2881,4 +2881,8 @@
     <string name="alpha_import_history_error">Impossibile leggere l’allenamento salvato.</string>
     <string name="alpha_import_timestamp">%1$s · %2$s</string>
     <string name="alpha_import_source">Importazione da Alpha Progression</string>
+    <string name="key_metric_in_range">Nella norma</string>
+    <string name="key_metric_outside">Fuori intervallo</string>
+    <string name="key_metric_no_range">Nessun intervallo</string>
+    <string name="key_metric_learning">In apprendimento</string>
 </resources>

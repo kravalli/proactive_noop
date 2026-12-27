@@ -2910,4 +2910,8 @@
     <string name="alpha_import_set">Série %1$d · Rép. : %2$d</string>
     <string name="alpha_import_loaded_set">Série %1$d · Rép. : %2$d · %3$s %4$s</string>
     <string name="alpha_import_history_error">Impossible de lire l’entraînement enregistré.</string>
+    <string name="key_metric_in_range">Dans la plage</string>
+    <string name="key_metric_outside">Hors plage</string>
+    <string name="key_metric_no_range">Sans plage</string>
+    <string name="key_metric_learning">Apprentissage</string>
 </resources>

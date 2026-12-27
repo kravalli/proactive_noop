@@ -2883,4 +2883,8 @@
     <string name="alpha_import_history_error">无法读取已保存的训练。</string>
     <string name="alpha_import_timestamp">%1$s · %2$s</string>
     <string name="alpha_import_source">从 Alpha Progression 导入</string>
+    <string name="key_metric_in_range">范围内</string>
+    <string name="key_metric_outside">超出范围</string>
+    <string name="key_metric_no_range">无范围</string>
+    <string name="key_metric_learning">学习中</string>
 </resources>
