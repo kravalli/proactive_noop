@@ -14,7 +14,7 @@ follow-ups in its working tree. Earlier feature records below retain their origi
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker, import, strength plans and integration repair merged. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. GitHub Actions billing lock blocks Swift XCTest. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). German import localization fixed locally and both Android JVM suites and debug APKs verified. Rerun Swift after the GitHub Actions billing lock is cleared. |
-| [007 Strength workouts](../specs/007-strength-workout-concept.md) | Android live logging in progress on `4de690e2`. Finish confirmation, keyboard dismissal, Zone 0 and set alignment are in the working diff. | 19 focused JVM tests passed and both debug APKs built. The preceding build retained four completed sets and resumed live HR on the paired Samsung. | The feature base predates the final integration on `origin/main`. Device checks for the revised UI, final history, backup restoration, accessibility and independent review remain open. | Check the last-set prompt, keyboard dismissal and alignment on device. Reconcile with the integration base before merge. |
+| [007 Strength workouts](../specs/007-strength-workout-concept.md) | Completed by product owner decision. Android live logging, finish confirmation, keyboard dismissal, Zone 0 and set alignment merged in [PR #24](https://github.com/kravalli/proactive_noop/pull/24). | 19 focused JVM tests passed and both debug APKs built. The preceding build retained four completed sets and resumed live HR on the paired Samsung. | Final evidence for the revised UI, history, backup restoration and independent review remains undocumented. | No further implementation scheduled. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
@@ -48,6 +48,14 @@ and `android/captures/011-nav-Goals.png` showed a one-pixel variation
 across five sampled angles per end tab. Both debug builds passed. Full JVM
 regression after Room schema regeneration reported 6,829 passed, 6 skipped
 and zero failures. Independent review remains open.
+
+## Android UI acceptance update
+
+The product owner waived all remaining manual TalkBack checks, including Feature 006
+AC-03 spoken announcements, information button activation and Close/Back focus
+restoration. The earlier Feature 009 waiver remains in effect. These checks are
+waived, not verified. Earlier pending results below describe the original scope.
+Feature 007 strength workouts are complete by product owner decision.
 
 ## 007 finish prompt and set alignment
 
@@ -1310,7 +1318,7 @@ The temporary diagnostic test lived in the ignored capture directory and was rem
 | --- | --- | --- |
 | AC-01 | Pass | Focused calendar/axis tests, Demo seed CSV, chart captures, all five values and both Effort scales. |
 | AC-02 | Pass | Calendar segments, sparse dark and bar-light captures (2 readings, 28 missing days, an actual zero), and empty selected range. |
-| AC-03 | Pending full TalkBack walkthrough | Selected reading, endpoint states, explanation context and shared Close/Back focus restoration passed connected assertions. Actual TalkBack selected/disabled states and previous-reading change were verified; spoken announcements and TalkBack-specific Close/Back restoration are unverified. |
+| AC-03 | Remaining TalkBack checks waived by product owner | Selected reading, endpoint states, explanation context and shared Close/Back focus restoration passed connected assertions. Actual TalkBack selected/disabled states and previous-reading change were verified; spoken announcements and TalkBack-specific Close/Back restoration are unverified. |
 | AC-04 | Pass | Five supported metrics, normal and extended periods, selected period, existing metric-detail return and Week in Review exercised; existing chart settings/data owners retained. |
 | AC-05 | Pass | Product owner visually approved the presented production dark/light captures, 180% font-scale chart/readings, and sparse and empty fixtures. Date bounds, source, axes and selected marker correspond to the seed. |
 
