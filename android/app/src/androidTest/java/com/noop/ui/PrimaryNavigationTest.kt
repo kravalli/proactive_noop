@@ -1,6 +1,23 @@
 package com.noop.ui
 
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Locale
+import org.junit.Assert.assertFalse
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +40,38 @@ import org.junit.runner.RunWith
 class PrimaryNavigationTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun germanLabelsFitNarrowBarAtLargeTextSize() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(app.resources.configuration).apply {
+            setLocale(Locale.GERMAN)
+            fontScale = 1.5f
+        }
+        val context = app.createConfigurationContext(config)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalContext provides context,
+                LocalConfiguration provides config,
+                LocalDensity provides Density(LocalDensity.current.density, config.fontScale),
+            ) {
+                NoopTheme(AppearanceMode.DARK) {
+                    GlassBottomBar(Destination.Today, {}, Modifier.width(320.dp))
+                }
+            }
+        }
+        primaryTabs.forEach { tab ->
+            val label = context.getString(tab.labelRes)
+            composeRule.onNodeWithText(label)
+                .assertWidthIsAtLeast(Metrics.minTouchTarget)
+                .assertHeightIsAtLeast(Metrics.minTouchTarget)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(label, 1, layouts.single().lineCount)
+            assertFalse(label, layouts.single().hasVisualOverflow)
+        }
+    }
 
     private lateinit var nav: NavHostController
 

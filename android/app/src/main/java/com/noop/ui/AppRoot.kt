@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -106,6 +107,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1191,7 +1193,7 @@ internal val primaryTabs = listOf(
 )
 
 @Composable
-private fun GlassBottomBar(
+internal fun GlassBottomBar(
     selected: Destination,
     onTabSelected: (Destination) -> Unit,
     modifier: Modifier = Modifier,
@@ -1221,21 +1223,39 @@ private fun GlassBottomBar(
                 .widthIn(max = 480.dp)
                 .border(0.5.dp, Palette.hairline.copy(alpha = 0.6f), barShape),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup()
-                    .height(IntrinsicSize.Max),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                primaryTabs.forEach { tab ->
-                    BarSlot(
-                        icon = tab.icon,
-                        label = stringResource(tab.labelRes),
-                        active = selected == tab.dest,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        onClick = { onTabSelected(tab.dest) },
-                    )
+            BoxWithConstraints {
+                val labels = primaryTabs.map { stringResource(it.labelRes) }
+                val measurer = rememberTextMeasurer()
+                val style = NoopType.footnote.copy(
+                    fontSize = 10.sp * BottomBarStyleStore.scale,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                // Measure the selected weight for every tab so changing selection never shifts the bar.
+                val widths = with(LocalDensity.current) {
+                    labels.map { label ->
+                        measurer.measure(label, style, maxLines = 1).size.width.toDp() + Metrics.bottomBarInset * 2
+                    }
+                }
+                val equalWidth = maxWidth / labels.size
+                val minimum = Metrics.minTouchTarget.coerceAtMost(equalWidth)
+                val extra = widths.map { (it - minimum).coerceAtLeast(0.dp) }
+                val totalExtra = extra.sumOf { it.value.toDouble() }.toFloat()
+                val available = (maxWidth - minimum * labels.size).value
+                Row(
+                    modifier = Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Max),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    primaryTabs.forEachIndexed { index, tab ->
+                        val width = if (widths.all { it <= equalWidth }) equalWidth
+                            else minimum + extra[index] * (available / totalExtra)
+                        BarSlot(
+                            icon = tab.icon,
+                            label = labels[index],
+                            active = selected == tab.dest,
+                            modifier = Modifier.weight(width.value).fillMaxHeight(),
+                            onClick = { onTabSelected(tab.dest) },
+                        )
+                    }
                 }
             }
         }
@@ -1277,14 +1297,15 @@ private fun BarSlot(
         // than a bigger box around the same small glyph.
         Icon(icon, contentDescription = null, tint = tint,
              modifier = Modifier.size(Metrics.iconSmall * BottomBarStyleStore.scale))
-        Text(
-            label,
+        AutoSizeValue(
+            text = label,
             style = NoopType.footnote.copy(
                 shadow = if (active) Palette.accentTextHalo() else null,
                 fontSize = 10.sp * BottomBarStyleStore.scale,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = if (active) Palette.textPrimary else Palette.textSecondary,
+            minScale = 0.4f,
             textAlign = TextAlign.Center,
         )
     }

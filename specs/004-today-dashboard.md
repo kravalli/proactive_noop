@@ -35,9 +35,29 @@ Additional visual acceptance criteria:
   modes and at enlarged font scale. Charts retain gaps, score units and provenance. Guidance
   honors its current eligibility. Screen controls and content remain scrollable and accessible.
 
+## Approved Android hierarchy update
+
+This update supersedes the earlier default ordering. Apply the [design system](../docs/DESIGN_SYSTEM.md)
+and [requirements](../docs/REQUIREMENTS.md) FR-001, FR-002, FR-003, FR-006 and FR-009.
+
+- AC-09: Default Today shows title, date, quick actions and settings above one
+  localized connection/sync row with battery when available. Verify More,
+  device details, rescan, date picker, customization and pull-to-sync still work.
+  Preserve the distinct pages-at-connect and transferred-chunks facts in details.
+- AC-10: Show Charge, Rest and Effort before the default guidance and session
+  surfaces. Keep existing units, data sources, stale dates and pending markers
+  beside the affected values. For pending recovery, show a waiting message in
+  place of current advice. Keep existing guidance eligibility and detail access.
+- AC-11: Preserve existing session gates, active workout priority, overnight
+  context, calibration, Coach, Insights and all lower cards. Verify saved
+  section order, visibility, appearance and navigation preferences after relaunch.
+- AC-12: Capture API 34 Demo screenshots of populated Today and a pending or
+  missing state. Check German copy, dark and light themes, large text, narrow
+  widths, and the final scroll position. Record any simulated state explicitly.
+
 ## Android presentation decisions
 
-- The default section order places Recovery Vitals immediately after the daily scores. The
+- Recovery Vitals follow the default guidance, session and overnight context. The
   seven-day HRV chart is part of Recovery Vitals and follows the selected dashboard date,
   preserving real calendar gaps and source-resolved observations. Existing saved section
   orders and hidden sections continue to determine the layout.
@@ -71,14 +91,13 @@ In scope: dashboard composition and routes. Out of scope: new metric formulas, B
 ## UI wireframe
 
 ```text
-Today · date                         Profile
-Connection/sync state
-Recovery summary + explanation
-Sleep | Strain cards
-Relevant vitals / trend
-Daily recommendation (when valid)
-Coach · Insights shortcuts
-[Today] [Health] [Workout] [Trends] [Goals later]
+Today · date                  Quick actions · Settings
+Connection / sync · battery · device details
+Charge · Rest · Effort with freshness
+Eligible guidance or pending status
+Session action · overnight context
+Recovery Vitals · HRV · remaining cards · Coach · Insights
+[Today] [Health] [Workout] [Trends] [Goals]
 ```
 
 ## Existing reusable components

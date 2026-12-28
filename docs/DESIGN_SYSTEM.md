@@ -76,6 +76,18 @@ lightest treatment on small text. Keep the foreground crisp and avoid stacking h
 on nested elements. Light mode uses flat, contrast-checked equivalents. Preserve
 custom appearance, focus outlines and reduced motion.
 
+### Today hierarchy
+
+Keep the title and date aligned with the quick-add and settings controls. Give
+each control a named 48 dp target. Use one compact status row for connection,
+sync and battery. Keep detailed counts in the device view or an expandable
+detail. Use the existing localized status source and distinguish pages from chunks.
+
+Lead with three equal rings. Keep units beside values and freshness directly
+under each label. Follow with eligible guidance, the existing session action
+and overnight context. Use the established spacing, typography and color roles.
+Allow wrapping and stacking when space is limited. Preserve saved layouts.
+
 ## Existing Compose foundation
 
 Feature 001 uses `Metrics.minTouchTarget` for the shared action target and

@@ -1025,6 +1025,7 @@ fun GlowRing(
     format: (Double) -> String = { it.toInt().toString() },
     targetRange: ClosedFloatingPointRange<Float>? = null,
     subtleHalo: Boolean = false,
+    fitLabel: Boolean = false,
 ) {
     val target = fraction.coerceIn(0f, 1f)
     val renderStill = rememberPoseStill()
@@ -1142,7 +1143,16 @@ fun GlowRing(
                     }
                 },
         )
-        if (showsLabel) {
+        if (showsLabel && fitLabel) {
+            AutoSizeValue(
+                text = format(animValue.toDouble()),
+                style = glowRingCenterTextStyle(diameter),
+                color = Palette.textPrimary,
+                modifier = Modifier.width(diameter - lineWidth * 2),
+                minScale = 0.25f,
+                textAlign = TextAlign.Center,
+            )
+        } else if (showsLabel) {
             Text(
                 text = format(animValue.toDouble()),
                 style = glowRingCenterTextStyle(diameter),
