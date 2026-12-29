@@ -48,4 +48,7 @@
     <string name="workout_live_effort_unavailable">Effort unavailable</string>
     <string name="lift_plans_pending">Pending sets: %1$d</string>
     <string name="workout_history_date_duration">%1$s · %2$s</string>
+    <string name="strength_exercise_note">Note</string>
+    <string name="strength_cue">Reusable cue</string>
+    <string name="strength_edit_note">Edit note</string>
 </resources>

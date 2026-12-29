@@ -32,7 +32,9 @@ internal data class StrengthPage(
     val planned: String = "",
     val category: String = "",
     val defaultRest: Int = 90,
+    val sourceId: String = id,
 ) {
+    val restDuration: Int get() = rest ?: defaultRest
     val complete: Boolean get() = rows.isNotEmpty() && rows.all { it.done }
 }
 
@@ -45,6 +47,27 @@ internal data class StrengthState(
     val note: String = "",
 ) {
     val complete: Boolean get() = pages.isNotEmpty() && pages.all { it.complete }
+
+    fun moveExercise(id: String, destination: Int): StrengthState {
+        val source = pages.indexOfFirst { it.id == id }
+        if (source < 0 || destination !in pages.indices || source == destination) return this
+        val reordered = pages.toMutableList()
+        val moving = reordered.removeAt(source)
+        reordered.add(destination, moving)
+        return copy(pages = reordered, selected = reordered.indexOf(pages[selected]))
+    }
+
+    fun removeExercise(id: String): StrengthState {
+        val index = pages.indexOfFirst { it.id == id }
+        if (index < 0) return this
+        val remaining = pages.toMutableList()
+        val removed = remaining.removeAt(index)
+        val next = if (index < selected) selected - 1 else selected
+        val changed = copy(pages = remaining, selected = next.coerceIn(0, remaining.lastIndex.coerceAtLeast(0)))
+        return if (removed.rows.any { it.id == restOwner }) {
+            changed.copy(restUntil = 0, restOwner = "")
+        } else changed
+    }
 
     fun restSeconds(now: Long): Long? {
         if (restUntil == 0L) return null
@@ -59,7 +82,7 @@ internal data class StrengthState(
         page.rows.filter { it.done }.map { checkNotNull(it.actual(index, factor)) }
     }
 
-    fun edit(pageId: String, rowId: String, change: (StrengthRow) -> StrengthRow): StrengthState {
+    fun edit(pageId: String, rowId: String, now: Long = System.currentTimeMillis(), change: (StrengthRow) -> StrengthRow): StrengthState {
         val page = pages.first { it.id == pageId }
         val row = page.rows.first { it.id == rowId }
         val updated = change(row)
@@ -67,13 +90,12 @@ internal data class StrengthState(
             if (it.id != pageId) it else it.copy(rows = it.rows.map { r -> if (r.id == rowId) updated else r })
         })
         return when {
-            !row.done && updated.done && (page.rest ?: page.defaultRest) == 0 ->
+            !row.done && updated.done && page.restDuration == 0 ->
                 changed.copy(restUntil = 0, restOwner = "")
             !row.done && updated.done -> changed.copy(
-                restUntil = System.currentTimeMillis() + (page.rest ?: page.defaultRest) * 1000L,
+                restUntil = now + page.restDuration * 1000L,
                 restOwner = rowId,
             )
-            row.done && !updated.done && restOwner == rowId -> changed.copy(restUntil = 0, restOwner = "")
             else -> changed
         }
     }
@@ -86,6 +108,7 @@ internal data class StrengthState(
                 .put("category", page.category).put("defaultRest", page.defaultRest)
                 .put("previous", page.previous)
                 .put("alternatives", JSONArray(page.alternatives)).put("planned", page.planned)
+                .put("source", page.sourceId)
                 .put("note", page.note).put("catalog", page.catalogId)
                 .put("rows", JSONArray(page.rows.map { row ->
                     JSONObject().put("id", row.id).put("load", row.load).put("reps", row.reps)
@@ -114,6 +137,7 @@ internal data class StrengthState(
                             List(values.length()) { values.getString(it) }
                         }.orEmpty(), page.optString("planned"),
                         page.optString("category"), page.optInt("defaultRest", 90),
+                        page.optString("source", page.getString("id")),
                     )
                 },
                 json.getDouble("factor"), json.getInt("selected"), json.getLong("until"),

@@ -114,7 +114,11 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
     )
 
     if (w.strengthDraftId != null) {
-        StrengthLive(vm, w, elapsedClock(elapsedS), bpm, zone, nowMs)
+        val reading by vm.ble.liveReading.collectAsStateWithLifecycle()
+        val live by vm.live.collectAsStateWithLifecycle()
+        val currentBpm = reading?.freshBpm(maxOf(nowMs, System.currentTimeMillis()))?.takeIf { live.connected && live.heartRate != null }
+        val currentZone = currentBpm?.let { zoneSet.zoneNumber(it.toDouble()) } ?: 0
+        StrengthLive(vm, w, elapsedClock(elapsedS), currentBpm, currentZone, nowMs, zoneSet)
         return
     }
 

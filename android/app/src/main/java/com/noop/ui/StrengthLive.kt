@@ -1,6 +1,19 @@
 package com.noop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,8 +31,12 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import com.noop.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -30,6 +47,75 @@ import com.noop.data.StrengthRow
 import com.noop.data.StrengthState
 import kotlinx.coroutines.launch
 
+@Composable
+private fun InlineStrengthNote(label: Int, value: String, edit: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = Metrics.minTouchTarget)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.strength_edit_note), onClick = edit)
+            .padding(vertical = Metrics.space8),
+    ) {
+        Text(stringResource(label), style = NoopType.footnote, color = Palette.textSecondary)
+        Text(value, color = Palette.textPrimary)
+    }
+}
+
+internal fun StrengthPage.restSummary(): String {
+    val categoryLabel = category.ifBlank { "General" }
+    val source = if (rest == null) categoryLabel else "$categoryLabel · Override"
+    val duration = if (restDuration == 0) "Off" else "$restDuration s"
+    return "$source · $duration"
+}
+
+internal class RestExpiry {
+    private var previousTime = 0L
+    private var previousDeadline = 0L
+
+    fun tick(now: Long, deadline: Long): Boolean {
+        val crossed = previousDeadline > previousTime && deadline != 0L && now >= deadline
+        previousTime = now
+        previousDeadline = deadline
+        return crossed
+    }
+}
+
+@Composable
+private fun rememberRestFlash(now: Long, deadline: Long): Boolean {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
+    val reduced = rememberQuietMotion()
+    val time by rememberUpdatedState(now)
+    val until by rememberUpdatedState(deadline)
+    var flashing by remember { mutableStateOf(false) }
+    LaunchedEffect(lifecycle, context, reduced) {
+        if (reduced) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val expiry = RestExpiry()
+            val resumedAt = System.currentTimeMillis()
+            var pulse: kotlinx.coroutines.Job? = null
+            try {
+                snapshotFlow { time to until }.collect { (tick, target) ->
+                    if (expiry.tick(maxOf(tick, resumedAt), target) &&
+                        !systemMotionReduced(context)
+                    ) {
+                        pulse?.cancel()
+                        flashing = true
+                        pulse = launch {
+                            delay(450)
+                            flashing = false
+                        }
+                    } else if (target == 0L || tick < target) {
+                        pulse?.cancel()
+                        flashing = false
+                    }
+                }
+            } finally {
+                flashing = false
+            }
+        }
+    }
+    return flashing && !reduced
+}
+
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun StrengthLive(
@@ -39,8 +125,10 @@ internal fun StrengthLive(
     bpm: Int?,
     zone: Int,
     now: Long,
+    zoneSet: com.noop.analytics.HrZoneSet,
 ) {
     val id = checkNotNull(workout.strengthDraftId)
+    var showHr by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) { vm.restoreStrength(id) }
     val current by vm.strengthState.collectAsState()
     val state = current ?: return
@@ -63,7 +151,6 @@ internal fun StrengthLive(
     var cueRevision by remember { mutableIntStateOf(0) }
     var history by remember { mutableStateOf<StrengthPage?>(null) }
     var note by remember { mutableStateOf<StrengthPage?>(null) }
-    var writingNote by remember { mutableStateOf(false) }
     var substitute by remember { mutableStateOf<StrengthPage?>(null) }
     var remove by remember { mutableStateOf<StrengthRow?>(null) }
     var menu by remember { mutableStateOf<StrengthRow?>(null) }
@@ -71,10 +158,52 @@ internal fun StrengthLive(
     val done = rows.count { it.done }
     val unit = if (state.factor == 1.0) "kg" else "lb"
     val remaining = state.restSeconds(now)
-    val fresh = bpm != null && workout.samples.lastOrNull()?.let { now - it.ts * 1000 < 10_000 } == true
-    LaunchedEffect(pager.settledPage, state.pages.size) {
-        if (pager.settledPage in state.pages.indices && pager.settledPage != state.selected) {
-            vm.updateStrength(state.copy(selected = pager.settledPage))
+    val flash = rememberRestFlash(now, state.restUntil)
+    val countdownGreen = Palette.restGreen
+    val fresh = bpm != null
+    val order = state.pages.map { it.id }
+    var dragging by remember(order) { mutableStateOf<String?>(null) }
+    var dragX by remember(order) { mutableFloatStateOf(0f) }
+    var dragMoved by remember(order) { mutableStateOf(false) }
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val edge = with(LocalDensity.current) { Metrics.minTouchTarget.toPx() }
+    val dropIndex by remember(order) {
+        derivedStateOf {
+            exerciseRail.layoutInfo.visibleItemsInfo.minByOrNull {
+                kotlin.math.abs(it.offset + it.size / 2f - dragX)
+            }?.index
+        }
+    }
+    fun moveExercise(pageId: String, target: Int) {
+        val latest = vm.strengthState.value ?: return
+        val moved = latest.moveExercise(pageId, target)
+        if (moved !== latest) vm.updateStrength(moved)
+    }
+    LaunchedEffect(order) {
+        if (order.isEmpty()) return@LaunchedEffect
+        pager.scrollToPage(state.selected)
+        snapshotFlow { pager.settledPage }.collect { index ->
+            val latest = vm.strengthState.value ?: return@collect
+            if (latest.pages.map { it.id } == order && index in order.indices && index != latest.selected) {
+                vm.updateStrength(latest.copy(selected = index))
+            }
+        }
+    }
+    LaunchedEffect(dragging, dragMoved, order) {
+        var previousFrame = 0L
+        while (dragging != null && dragMoved) {
+            val frame = withFrameNanos { it }
+            val seconds = if (previousFrame == 0L) 0f else {
+                ((frame - previousFrame) / 1_000_000_000f).coerceAtMost(0.05f)
+            }
+            previousFrame = frame
+            val width = exerciseRail.layoutInfo.viewportSize.width
+            val delta = when {
+                dragX < edge -> -edge * 10 * seconds
+                dragX > width - edge -> edge * 10 * seconds
+                else -> 0f
+            }
+            if (delta != 0f) exerciseRail.scrollBy(delta)
         }
     }
     @Composable
@@ -88,11 +217,6 @@ internal fun StrengthLive(
                 expanded = actionsOpen,
                 onDismissRequest = { actionsOpen = false },
             ) {
-                DropdownMenuItem(text = { Text("Workout note") }, onClick = {
-                    actionsOpen = false
-                    note = null
-                    writingNote = true
-                })
                 DropdownMenuItem(text = { Text("Add exercise") }, onClick = {
                     actionsOpen = false
                     picker = true
@@ -100,6 +224,10 @@ internal fun StrengthLive(
                 if (page != null) DropdownMenuItem(text = { Text("Rest settings") }, onClick = {
                     actionsOpen = false
                     restSettings = page
+                })
+                if (page != null) DropdownMenuItem(text = { Text("Remove exercise") }, onClick = {
+                    actionsOpen = false
+                    removingPage = page
                 })
                 DropdownMenuItem(
                     text = { Text(if (workout.pausedAtMs == null) "Pause" else "Resume") },
@@ -118,18 +246,45 @@ internal fun StrengthLive(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Palette.surfaceBase).navigationBarsPadding().imePadding()
+        Modifier.fillMaxSize().background(Palette.surfaceBase)
+            .then(if (flash) Modifier.border(Metrics.space4, countdownGreen).testTag("rest-expiry") else Modifier)
+            .navigationBarsPadding().imePadding()
             .padding(Metrics.space16),
     ) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(elapsed, style = NoopType.title1, color = Palette.textPrimary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(elapsed, style = NoopType.title1, color = Palette.textPrimary)
+                if (workout.pausedAtMs != null) {
+                    Text(uiString(R.string.workout_action_paused), color = Palette.statusWarning)
+                    TextButton(onClick = { vm.resumeStrength(id) }) {
+                        Text(uiString(R.string.workout_action_resume))
+                    }
+                }
+            }
+            if (state.pages.isNotEmpty()) {
+                TextButton(onClick = { list = true }, modifier = Modifier.heightIn(min = Metrics.minTouchTarget)) {
+                    Text("${pager.currentPage + 1}/${state.pages.size}")
+                }
+            }
+            val liveLabel = if (fresh) "$bpm bpm · Zone $zone" else "HR unavailable"
+            val liveColor = if (fresh && zone > 0) Palette.hrZoneColor(zone) else Palette.textSecondary
             Text(
-                if (fresh) "$bpm bpm · Zone $zone" else "HR unavailable",
-                color = if (fresh && zone > 0) Palette.hrZoneColor(zone) else Palette.textSecondary,
+                liveLabel,
+                modifier = Modifier.weight(1f).heightIn(min = Metrics.minTouchTarget)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.strength_hr_chart)) {
+                        showHr = true
+                    }.wrapContentHeight(),
+                textAlign = TextAlign.End,
+                color = liveColor,
             )
+            if (showHr) {
+                StrengthHrSheet(workout, maxOf(now, System.currentTimeMillis()), zoneSet, liveLabel, liveColor) {
+                    showHr = false
+                }
+            }
         }
         if (state.pages.isNotEmpty()) {
-            LaunchedEffect(pager.currentPage, state.pages.size) {
+            LaunchedEffect(pager.currentPage, order) {
                 val index = pager.currentPage
                 val layout = exerciseRail.layoutInfo
                 val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
@@ -140,7 +295,42 @@ internal fun StrengthLive(
             }
             LazyRow(
                 state = exerciseRail,
-                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                modifier = Modifier.fillMaxWidth().selectableGroup().pointerInput(order, layoutDirection) {
+                    fun railX(x: Float) = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                        size.width - x
+                    } else x
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                        dragMoved = false
+                        val startX = railX(held.position.x)
+                        dragX = startX
+                        dragging = exerciseRail.layoutInfo.visibleItemsInfo.firstOrNull {
+                            dragX >= it.offset && dragX < it.offset + it.size
+                        }?.key as? String ?: return@awaitEachGesture
+                        try {
+                            // Claim movement before LazyRow scrolls, only after the long press.
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.singleOrNull() ?: break
+                                if (change.id != held.id || change.isConsumed) break
+                                change.consume()
+                                if (!change.pressed) {
+                                    val target = dropIndex
+                                    if (dragMoved && event.type == PointerEventType.Release && target != null) {
+                                        dragging?.let { moveExercise(it, target) }
+                                    }
+                                    break
+                                }
+                                val x = railX(change.position.x)
+                                if (kotlin.math.abs(x - startX) > viewConfiguration.touchSlop) dragMoved = true
+                                dragX = x
+                            }
+                        } finally {
+                            dragging = null
+                        }
+                    }
+                },
                 horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
             ) {
                 itemsIndexed(state.pages, key = { _, page -> page.id }) { index, page ->
@@ -149,6 +339,9 @@ internal fun StrengthLive(
                         Modifier.selectable(selected = selected, role = Role.Tab) {
                             scope.launch { pager.animateScrollToPage(index) }
                         }.heightIn(min = Metrics.minTouchTarget)
+                            .then(if (dragging != null && dropIndex == index) {
+                                Modifier.border(Metrics.space2, Palette.accent, RoundedCornerShape(Metrics.actionRadius))
+                            } else Modifier)
                             .semantics { stateDescription = if (page.complete) "Completed" else "Pending" }
                             .background(
                                 if (selected) Palette.accentMuted else Palette.surfaceRaised,
@@ -174,12 +367,14 @@ internal fun StrengthLive(
                 key = { state.pages[it].id },
             ) { index ->
                 val page = state.pages[index]
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("strength-sets-${page.id}"),
+                    verticalArrangement = Arrangement.spacedBy(Metrics.space12),
+                ) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(page.name, Modifier.weight(1f), style = NoopType.title1, color = Palette.textPrimary)
                             WorkoutOptions(page)
-                            TextButton(onClick = { list = true }) { Text("${index + 1} / ${state.pages.size}") }
                         }
                         if (page.planned.isNotBlank()) Text("Planned · ${page.planned}", color = Palette.textSecondary)
                         if (page.previous.isNotBlank()) Text(page.previous, color = Palette.textSecondary)
@@ -189,19 +384,25 @@ internal fun StrengthLive(
                             if (page.catalogId != null) {
                                 TextButton(onClick = { instructions = page }) { Text("Instructions") }
                             }
-                            TextButton(onClick = { note = page; writingNote = true }) { Text("Note") }
+                            if (page.note.isBlank()) TextButton(onClick = { note = page }) {
+                                Text(stringResource(R.string.strength_exercise_note))
+                            }
                             if (page.alternatives.isNotEmpty()) {
                                 TextButton(onClick = { substitute = page }) { Text("Alternatives") }
                             }
                         }
                         val cue = remember(page.id, cueRevision) { vm.strengthStore.cue(page.name, page.catalogId) }
-                        if (cue.isNotBlank()) Text(cue, color = Palette.textSecondary)
-                        if (page.note.isNotBlank()) Text(page.note, color = Palette.textPrimary)
+                        if (cue.isNotBlank()) {
+                            Text("${stringResource(R.string.strength_cue)} · $cue", color = Palette.textSecondary)
+                        }
+                        if (page.note.isNotBlank()) {
+                            InlineStrengthNote(R.string.strength_exercise_note, page.note) { note = page }
+                        }
                     }
                     itemsIndexed(page.rows, key = { _, row -> row.id }) { position, row ->
                         val number = if (row.warmup) null else page.rows.take(position + 1).count { !it.warmup }
                         fun edit(change: (StrengthRow) -> StrengthRow) {
-                            vm.updateStrength(state.edit(page.id, row.id, change))
+                            vm.updateStrength(state.edit(page.id, row.id, change = change))
                         }
                         StrengthSetRow(
                             number, row.load, unit, row.reps, row.done,
@@ -221,6 +422,7 @@ internal fun StrengthLive(
                                     val updated = state.edit(page.id, row.id) { it.copy(done = !it.done) }
                                     vm.updateStrength(updated)
                                     if (!row.done) {
+                                        vm.resumeStrength(id)
                                         invalid = false
                                         focusManager.clearFocus(force = true)
                                         keyboard?.hide()
@@ -253,6 +455,15 @@ internal fun StrengthLive(
         if (invalid) {
             Text("Enter positive reps and a valid weight or leave weight blank.", color = Palette.statusCritical)
         }
+        state.pages.getOrNull(pager.currentPage)?.let { page ->
+            TextButton(
+                onClick = { restSettings = page },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .heightIn(min = Metrics.minTouchTarget),
+            ) {
+                Text(page.restSummary(), textAlign = TextAlign.Center)
+            }
+        }
         if (remaining != null) {
             val overtime = now >= state.restUntil
             val time = if (remaining < 0) "−${elapsedClock(-remaining)}" else elapsedClock(remaining)
@@ -260,7 +471,7 @@ internal fun StrengthLive(
                 Column(
                     modifier = Modifier
                         .background(
-                            if (overtime) Palette.surfaceRaised else Palette.accentMuted,
+                            if (overtime || Palette.isLight) Palette.surfaceRaised else Palette.accentMuted,
                             RoundedCornerShape(Metrics.cardRadius),
                         )
                         .clickable(role = Role.Button, onClickLabel = "Adjust rest") { timerMenu = true }
@@ -269,7 +480,7 @@ internal fun StrengthLive(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(if (overtime) "Overtime" else "Rest", style = NoopType.caption, color = Palette.textSecondary)
-                    Text(time, style = NoopType.title1, color = Palette.textPrimary)
+                    Text(time, style = NoopType.title1, color = if (overtime) Palette.textPrimary else countdownGreen)
                 }
                 DropdownMenu(expanded = timerMenu, onDismissRequest = { timerMenu = false }) {
                     for (seconds in listOf(-15, 15)) {
@@ -295,14 +506,12 @@ internal fun StrengthLive(
         }
     }
     if (picker) {
-        val local by produceState(emptyList<String>()) { value = vm.strengthStore.exerciseNames() }
-        ExercisePicker(local, { picker = false }) { choice ->
+        ExercisePicker(vm.strengthStore, { picker = false }) { choice ->
             picker = false
             scope.launch {
                 val page = vm.strengthPage(choice.name, choice.id, workout.startMs / 1000, state.factor)
                 val latest = vm.strengthState.value ?: return@launch
-                vm.updateStrength(latest.copy(pages = latest.pages + page))
-                pager.scrollToPage(latest.pages.size)
+                vm.updateStrength(latest.copy(pages = latest.pages + page, selected = latest.pages.size))
             }
 
         }
@@ -319,11 +528,9 @@ internal fun StrengthLive(
                                 val next = index + step
                                 if (next in state.pages.indices) {
                                     TextButton(onClick = {
-                                        val pages = state.pages.toMutableList()
-                                        pages.removeAt(index)
-                                        pages.add(next, page)
-                                        vm.updateStrength(state.copy(pages = pages, selected = next))
-                                        scope.launch { pager.scrollToPage(next) }
+                                        val latest = vm.strengthState.value ?: return@TextButton
+                                        val source = latest.pages.indexOfFirst { it.id == page.id }
+                                        moveExercise(page.id, source + step)
                                     }) { Text(if (step < 0) "Move up" else "Move down") }
                                 }
                             }
@@ -343,14 +550,16 @@ internal fun StrengthLive(
         AlertDialog(
             onDismissRequest = { removingPage = null },
             title = { Text("Remove ${page.name}?") },
-            text = { Text("${page.rows.count { it.done }} completed sets") },
+            text = {
+                val count = page.rows.count { it.done }
+                Text(if (count > 0) {
+                    val sets = if (count == 1) "1 completed set" else "$count completed sets"
+                    "This removes $sets from the workout. Completed sets won’t appear in history. The exercise note and pending sets will also be lost."
+                } else "This removes the exercise, its sets and note from this workout.")
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    val pages = state.pages - page
-                    val next = state.selected.coerceAtMost(pages.lastIndex).coerceAtLeast(0)
-                    val changed = state.copy(pages = pages, selected = next)
-                    vm.updateStrength(if (page.rows.any { it.id == state.restOwner })
-                        changed.copy(restUntil = 0, restOwner = "") else changed)
+                    vm.strengthState.value?.let { vm.updateStrength(it.removeExercise(page.id)) }
                     removingPage = null
                 }) { Text("Remove") }
             },
@@ -390,18 +599,19 @@ internal fun StrengthLive(
     history?.let { page ->
         StrengthHistory(vm, page, workout.startMs / 1000, state.factor) { history = null }
     }
-    if (writingNote) {
-        var text by remember { mutableStateOf(note?.note ?: state.note) }
+    note?.let { page ->
+        var text by remember(page.id) { mutableStateOf(page.note) }
         AlertDialog(
-            onDismissRequest = { writingNote = false },
-            title = { Text(if (note == null) "Workout note" else "Exercise note") },
+            onDismissRequest = { note = null },
+            title = { Text(stringResource(R.string.strength_exercise_note)) },
             text = { OutlinedTextField(text, { text = it }) },
             confirmButton = {
                 TextButton(onClick = {
-                    val page = note
-                    vm.updateStrength(if (page == null) state.copy(note = text)
-                        else state.withPage(state.pages.indexOf(page), page.copy(note = text)))
-                    writingNote = false
+                    val index = state.pages.indexOfFirst { it.id == page.id }
+                    if (index >= 0) {
+                        vm.updateStrength(state.withPage(index, state.pages[index].copy(note = text)))
+                    }
+                    note = null
                 }) { Text("Save") }
             },
         )
@@ -421,6 +631,7 @@ internal fun StrengthLive(
                                 val replacement = vm.strengthPage(name, null, workout.startMs / 1000, state.factor)
                                 val updated = replacement.copy(
                                     planned = page.name,
+                                    sourceId = page.sourceId,
                                     rows = pending.mapIndexed { i, row ->
                                         row.copy(load = replacement.rows.getOrNull(i)?.load.orEmpty(), reps = "")
                                     },
@@ -433,8 +644,7 @@ internal fun StrengthLive(
                                     pages[index] = page.copy(rows = completed)
                                     pages.add(index + 1, updated)
                                 }
-                                vm.updateStrength(state.copy(pages = pages))
-                                pager.scrollToPage(index + if (completed.isEmpty()) 0 else 1)
+                                vm.updateStrength(state.copy(pages = pages, selected = index + if (completed.isEmpty()) 0 else 1))
                             }
                         }) { Text(name) }
                     }

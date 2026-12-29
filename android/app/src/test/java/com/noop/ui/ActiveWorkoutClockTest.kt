@@ -15,6 +15,14 @@ class ActiveWorkoutClockTest {
 
     private val startMs = 1_000_000L
 
+    @Test fun liveReadingExpiresIndependentlyOfPausedWorkoutClock() {
+        val reading = com.noop.ble.WhoopBleClient.LiveReading(120, startMs)
+        assertEquals(120, reading.freshBpm(startMs + 9_999))
+        assertEquals(null, reading.freshBpm(startMs + 10_000))
+        assertEquals(null, reading.freshBpm(startMs - 1))
+        assertEquals(120, reading.copy(receivedMs = startMs + 10_000).freshBpm(startMs + 10_000))
+    }
+
     private fun elapsed(pausedAtS: Long? = null, pausedDurationS: Long = 0, nowS: Long): Long =
         ActiveWorkoutClock.activeElapsedSeconds(
             startMs = startMs,

@@ -2145,6 +2145,14 @@ class WhoopBleClient(
     private val _state = MutableStateFlow(LiveState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
+    // Timestamp actual arrivals, including repeated BPM values, independently of workout recording.
+    internal data class LiveReading(val bpm: Int, val receivedMs: Long) {
+        fun freshBpm(nowMs: Long): Int? = bpm.takeIf { nowMs - receivedMs in 0L until 10_000L }
+    }
+
+    private val _liveReading = MutableStateFlow<LiveReading?>(null)
+    internal val liveReading = _liveReading.asStateFlow()
+
     private val _groundTruthImuStatus = MutableStateFlow(GroundTruthImuStatus())
     val groundTruthImuStatus: StateFlow<GroundTruthImuStatus> = _groundTruthImuStatus.asStateFlow()
 
@@ -2300,6 +2308,7 @@ class WhoopBleClient(
             // the equal state anyway, so this only avoids the throwaway LiveState allocation. The guard still
             // fires whenever ANY of the three isn't at its target, so the connected/streamingLiveHR
             // transitions are never missed (matches the WHOOP live-HR paths).
+            _liveReading.value = LiveReading(hr, System.currentTimeMillis())
             val s = _state.value
             if (s.heartRate != hr || !s.connected || !s.streamingLiveHR) {
                 _state.update { it.copy(heartRate = hr, connected = true, streamingLiveHR = true) }
@@ -8718,7 +8727,7 @@ class WhoopBleClient(
                     // gates on it for exactly that reason), so counting them would let a history sync mask
                     // a dead realtime stream — which is the very shape of the bug this recovers from:
                     // healthy-looking traffic hiding the absence of HR.
-                    if (hr in 30..220 && !replayedOffload) noteLiveHr()
+                    if (hr in 30..220 && !replayedOffload) noteLiveHr(hr)
                     if (hr in 30..220 && _state.value.heartRate != hr) _state.update { it.copy(heartRate = hr) }
                 }
                 // The realtime stream usually reports rr_count=0; only update R-R when this frame
@@ -9255,7 +9264,7 @@ class WhoopBleClient(
             // Skip the redundant it.copy() when HR is unchanged — StateFlow drops an equal state anyway, so
             // this only avoids the per-frame throwaway LiveState allocation (matches FrameRouter). The bonded
             // transition below stays UNCONDITIONAL: it must still fire once even while HR sits steady.
-            noteLiveHr()
+            noteLiveHr(hr)
             if (_state.value.heartRate != hr) _state.update { it.copy(heartRate = hr) }
             // EXPERIMENTAL WHOOP 5.0/MG: there is no confirmed-write bond for a 5/MG strap, so once
             // live HR actually streams over the standard profile we treat the link as established —
@@ -9353,7 +9362,8 @@ class WhoopBleClient(
     // ====================================================================================
 
     /** #1865: a live HR sample arrived — restart the stall clock and re-arm the one-shot recovery. */
-    private fun noteLiveHr() {
+    private fun noteLiveHr(hr: Int) {
+        _liveReading.value = LiveReading(hr, System.currentTimeMillis())
         lastLiveHrAtMs = System.currentTimeMillis()
         realtimeReArmedSinceHr = false
     }

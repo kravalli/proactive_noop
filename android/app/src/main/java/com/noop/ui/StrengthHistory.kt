@@ -66,7 +66,7 @@ internal fun StrengthHistory(
         },
     )
     if (chooseAlias) {
-        val names by produceState(emptyList<String>()) { value = vm.strengthStore.exerciseNames() }
+        val names by produceState(emptyList<String>()) { value = vm.strengthStore.visibleAliasNames() }
         AlertDialog(
             onDismissRequest = { chooseAlias = false },
             title = { Text("Link local or imported name") },

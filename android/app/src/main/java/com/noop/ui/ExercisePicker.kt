@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.noop.data.LiftPlanStore
+import com.noop.data.LocalSuggestion
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -17,6 +20,7 @@ internal data class ExerciseChoice(
     val muscles: List<String> = emptyList(),
     val equipment: String = "",
     val instructions: List<String> = emptyList(),
+    val local: LocalSuggestion? = null,
 )
 
 private fun JSONArray.strings() = List(length()) { getString(it) }
@@ -43,12 +47,33 @@ internal fun loadExercises(context: android.content.Context): List<ExerciseChoic
 }
 
 @Composable
-internal fun ExercisePicker(local: List<String>, close: () -> Unit, select: (ExerciseChoice) -> Unit) {
+internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: Boolean = false, select: (ExerciseChoice) -> Unit) {
     val context = LocalContext.current
-    val choices by produceState(emptyList<ExerciseChoice>(), local) {
-        value = withContext(Dispatchers.IO) {
-            val catalog = loadExercises(context)
-            local.distinct().map { ExerciseChoice(it) } + catalog
+    val scope = rememberCoroutineScope()
+    var revision by remember { mutableIntStateOf(0) }
+    var error by remember { mutableStateOf(false) }
+    var review by remember { mutableStateOf<LocalSuggestion?>(null) }
+    var showHidden by remember { mutableStateOf(false) }
+    val catalog by produceState<List<ExerciseChoice>?>(null) {
+        value = withContext(Dispatchers.IO) { loadExercises(context) }
+    }
+    val names = remember(catalog) { catalog.orEmpty().map { it.name }.toSet() }
+    val loaded by produceState<List<LocalSuggestion>?>(null, revision, catalog) {
+        value = null
+        if (catalog != null) {
+            try {
+                value = store.suggestions(names)
+            } catch (failure: Exception) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                error = true
+            }
+        }
+    }
+    val entries = loaded.orEmpty()
+    val choices = remember(loaded, catalog, showHidden, nameOnly) {
+        val local = entries.filter { it.hidden == showHidden }.map { ExerciseChoice(it.name, local = it) }
+        if (loaded == null) emptyList() else if (showHidden) local else local + catalog.orEmpty().filterNot { choice ->
+            nameOnly && entries.any { it.hidden && it.name == choice.name }
         }
     }
     var query by remember { mutableStateOf("") }
@@ -67,18 +92,42 @@ internal fun ExercisePicker(local: List<String>, close: () -> Unit, select: (Exe
         text = {
             Column {
                 OutlinedTextField(query, { query = it }, label = { Text("Search exercises") }, singleLine = true)
-                Row {
+                if (catalog?.isEmpty() == true) Text("Catalog unavailable. Deletion is disabled.")
+                if (error) Text("Could not update exercises. Reopen the picker to retry.")
+                if (entries.any { it.hidden }) {
+                    TextButton(onClick = {
+                        showHidden = !showHidden
+                        muscle = ""
+                        equipment = ""
+                        query = ""
+                    }) { Text(if (showHidden) "Back to exercises" else "Hidden exercises") }
+                }
+                if (!showHidden) Row {
                     ExerciseFilter("Muscle", muscle, choices.flatMap { it.muscles }) { muscle = it }
                     ExerciseFilter("Equipment", equipment, choices.map { it.equipment }) { equipment = it }
                 }
-                if (query.isNotBlank()) {
+                if (loaded != null && !showHidden && query.isNotBlank() && entries.none { it.hidden && it.name == query.trim() }) {
                     TextButton(onClick = { select(ExerciseChoice(query.trim())) }) { Text("Use custom name") }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(filtered) { item ->
                         Row {
-                            TextButton(onClick = { select(item) }, modifier = Modifier.weight(1f)) {
-                                Text(item.name + if (item.id == null) " · Local" else "")
+                            val local = item.local
+                            val source = when {
+                                local == null -> "Catalog"
+                                local.ambiguous -> "Shared name"
+                                local.rowId != null -> "Local"
+                                local.imported > 0 -> "Imported history"
+                                else -> "History"
+                            }
+                            TextButton(onClick = { if (showHidden) review = local else select(item) },
+                                modifier = Modifier.weight(1f)) {
+                                Text("${item.name} · $source")
+                            }
+                            if (local != null) {
+                                TextButton(onClick = { review = local }) {
+                                    Text(if (showHidden) "Restore" else "Manage")
+                                }
                             }
                             if (item.id != null) {
                                 TextButton(onClick = { details = item }) { Text("Instructions") }
@@ -90,6 +139,42 @@ internal fun ExercisePicker(local: List<String>, close: () -> Unit, select: (Exe
         },
         confirmButton = { TextButton(onClick = close) { Text("Cancel") } },
     )
+    review?.let { entry ->
+        fun change(hide: Boolean?) {
+            review = null
+            scope.launch {
+                try {
+                    error = !store.changeSuggestion(entry, names, hide)
+                } catch (failure: Exception) {
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    error = true
+                }
+                revision++
+                showHidden = false
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { review = null },
+            title = { Text(entry.name) },
+            text = {
+                LazyColumn {
+                    item { Text("${entry.sets} sets (${entry.imported} imported) · Template references: ${entry.templates}") }
+                    if (entry.draft) item { Text("Active draft") }
+                    if (entry.cue) item { Text("Saved cue") }
+                    if (entry.aliases) item { Text("Linked names") }
+                    if (entry.ambiguous) item { Text("Shared name or saved exercise details") }
+                    item { Text("Hiding removes this suggestion from the picker. Saved workouts and templates keep it.") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { change(!entry.hidden) }) { Text(if (entry.hidden) "Restore" else "Hide") }
+            },
+            dismissButton = {
+                TextButton(onClick = { review = null }) { Text("Cancel") }
+                if (entry.canDelete && !entry.hidden && names.isNotEmpty()) TextButton(onClick = { change(null) }) { Text("Delete local entry") }
+            },
+        )
+    }
     details?.let { ExerciseInstructions(it) { details = null } }
 }
 

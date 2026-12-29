@@ -72,6 +72,7 @@ object ActiveWorkoutPersistence {
         val pausedAtMs: Long? = null,
         val pausedDurationMs: Long = 0L,
         val strengthDraftId: String? = null,
+        val completedPauses: List<LongRange> = emptyList(),
     )
 
     /** Encode a snapshot to the compact line format. */
@@ -89,6 +90,10 @@ object ActiveWorkoutPersistence {
             .append(sanitize(s.deviceId)).append(FIELD)
             .append(s.pausedAtMs ?: 0L).append(FIELD)
             .append(s.pausedDurationMs).append(FIELD).append(s.strengthDraftId.orEmpty())
+        // Optional trailing field for chart positions. Older snapshots retain only the total.
+        if (s.completedPauses.isNotEmpty()) {
+            sb.append(FIELD).append(s.completedPauses.joinToString(",") { "${it.first}:${it.last}" })
+        }
         for (hr in s.samples) {
             sb.append(LINE).append(hr.ts).append(',').append(hr.bpm)
         }
@@ -131,6 +136,11 @@ object ActiveWorkoutPersistence {
             peakHr = peakHr.coerceAtLeast(0),
             liveStrain = if (liveStrain.isFinite()) liveStrain.coerceAtLeast(0.0) else 0.0,
             strengthDraftId = header.getOrNull(9)?.takeIf { it.isNotBlank() },
+            completedPauses = header.getOrNull(10).orEmpty().split(',').mapNotNull { interval ->
+                val from = interval.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
+                val to = interval.substringAfter(':', "").toLongOrNull() ?: return@mapNotNull null
+                (from..to).takeIf { from >= startMs && to > from }
+            },
             pausedAtMs = header.getOrNull(7)?.toLongOrNull()?.takeIf { it > 0L },
             pausedDurationMs = header.getOrNull(8)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
         )
