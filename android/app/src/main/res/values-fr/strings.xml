@@ -2914,4 +2914,12 @@
     <string name="key_metric_outside">Hors plage</string>
     <string name="key_metric_no_range">Sans plage</string>
     <string name="key_metric_learning">Apprentissage</string>
+    <string name="strength_hr_chart">Fréquence cardiaque de la séance</string>
+    <string name="strength_hr_live">En direct · %1$s</string>
+    <string name="strength_hr_paused">En pause · Les mesures en direct sont exclues du graphique.</string>
+    <string name="strength_hr_empty">Aucune fréquence cardiaque enregistrée pour cette séance.</string>
+    <string name="strength_hr_range">Enregistrée · %1$d–%2$d bpm</string>
+    <string name="strength_hr_gaps">Les couleurs indiquent les zones de fréquence cardiaque. Les espaces non ombrés signalent des mesures manquantes.</string>
+    <string name="strength_hr_shading">Les zones ombrées indiquent les pauses.</string>
+    <string name="strength_hr_close">Fermer</string>
 </resources>

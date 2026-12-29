@@ -48,7 +48,16 @@ class LiftPlanStoreTest {
         assertEquals(-2L, restored.restSeconds(92_000))
         assertEquals(13L, restored.adjustRest(15).restSeconds(92_000))
         assertEquals(-17L, restored.adjustRest(-15).restSeconds(92_000))
-        assertNull(restored.edit(page.id, warmup.id) { it.copy(done = false) }.restSeconds(92_000))
+        val undone = restored.adjustRest(15).edit(page.id, warmup.id) { it.copy(done = false) }
+        assertEquals(13L, undone.restSeconds(92_000))
+        assertEquals(-2L, undone.restSeconds(107_000))
+        assertEquals(undone, StrengthState.decode(undone.encode()))
+        val checked = undone.edit(page.id, warmup.id, now = 110_000) { it.copy(done = true) }
+        assertEquals(200_000L, checked.restUntil)
+        assertEquals(checked.restUntil, checked.edit(page.id, warmup.id) { it.copy(done = false) }.restUntil)
+        assertEquals(lastChecked.restUntil, lastChecked.edit(page.id, warmup.id) { it.copy(done = false) }.restUntil)
+        val off = undone.copy(pages = listOf(undone.pages.single().copy(rest = 0)))
+        assertNull(off.edit(page.id, warmup.id) { it.copy(done = true) }.restSeconds(110_000))
     }
 
     @Test
@@ -228,6 +237,121 @@ class LiftPlanStoreTest {
             context.deleteDatabase(name)
         }
         Unit
+    }
+
+    @Test
+    fun duplicateExercisesKeepIdentityAcrossMovesRemovalAndReopen() = runBlocking<Unit> {
+        val name = "strength-order.db"
+        suspend fun <T> reopen(block: suspend (WhoopDatabase) -> T): T {
+            val db = open(name)
+            return try { block(db) } finally { db.close() }
+        }
+        val prefs = context.getSharedPreferences("$name-draft", 0)
+        val first = StrengthPage(name = "Press", note = "First", rows = listOf(StrengthRow(reps = "5", done = true)))
+        val second = first.copy(
+            id = "second", note = "Second", planned = "Incline", alternatives = listOf("Fly"),
+            rows = listOf(StrengthRow(reps = "9", done = true), StrengthRow()),
+        )
+        val removed = first.copy(id = "removed", rows = listOf(StrengthRow(reps = "3", done = true)))
+        val initial = StrengthState(listOf(first, second, removed), 1.0, 1, 90000, first.rows.single().id)
+        val moved = initial.moveExercise(second.id, 0).moveExercise(first.id, 2).moveExercise(removed.id, 0)
+        assertEquals(initial.copy(pages = listOf(removed, second, first)), moved)
+        val final = moved.removeExercise(removed.id)
+        assertEquals(initial.copy(pages = listOf(second, first), selected = 0), final)
+        assertTrue(final.pages.last().complete)
+        assertTrue(!final.pages.first().complete)
+        val single = final.removeExercise(first.id)
+        assertEquals("", single.restOwner)
+        assertEquals(0L, single.restUntil)
+        assertEquals(single.copy(pages = emptyList()), single.removeExercise(second.id))
+        assertEquals(first, final.removeExercise(second.id).pages.single())
+        try {
+            val id = reopen { db ->
+                val store = LiftPlanStore(db, prefs) { 100L }
+                val plan = store.savePlan(null, "Strength")
+                val targets = listOf(press, press.copy(kg = 40.0), press.copy(kg = 60.0))
+                store.saveTemplate(plan, null, "Upper", targets)
+                val program = store.templates(plan).first().single().id
+                val draft = store.start(plan, program)
+                store.saveStrength(draft.id, initial)
+                store.saveStrength(draft.id, moved)
+                store.saveStrength(draft.id, final)
+                assertEquals(targets, store.targets(program))
+                draft.id
+            }
+            reopen { db ->
+                val store = LiftPlanStore(db, prefs) { 200L }
+                val draft = checkNotNull(store.activeDraft())
+                assertEquals(final, draft.strength)
+                assertEquals(listOf(40.0, 20.0), draft.targets.map { it.kg })
+                store.finish(id)
+            }
+            reopen { db ->
+                val store = LiftPlanStore(db, prefs) { 300L }
+                val history = store.history("Press", null, 300L).single()
+                assertEquals(listOf(9, 5), history.sets.map { it.reps })
+                val saved = StrengthState.decode(org.json.JSONObject(checkNotNull(history.session.strengthDetails)))
+                assertEquals(listOf(second.copy(rows = second.rows.take(1)), first), saved.pages)
+            }
+        } finally {
+            prefs.edit().clear().commit()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun pickerCleanupPreservesHistoryAndRechecksLocalIdentity() = runBlocking {
+        val name = "picker-cleanup.db"
+        val prefs = context.getSharedPreferences(name, 0)
+        val catalog = setOf("Press")
+        context.deleteDatabase(name)
+        prefs.edit().clear().commit()
+        try {
+            open(name).let { db ->
+                val store = LiftPlanStore(db, prefs)
+                val owner = "local-strength"
+                db.liftPlanDao().rememberExercises(listOf(
+                    LiftExerciseRow("one", owner, "Press", createdAt = 1),
+                    LiftExerciseRow("two", owner, "press", createdAt = 1),
+                    LiftExerciseRow("three", owner, "Unused", createdAt = 1),
+                    LiftExerciseRow("foreign", "other", "Press", createdAt = 1),
+                ))
+                val history = db.liftWorkoutImportDao()
+                history.insertSessions(listOf(LiftSessionRow("session", "other", 1, 2, "Strength", importKey = "import")))
+                history.insertSets(listOf(LiftSetEntity("set", "other", "session", 0, "Imported", setIndex = 1)))
+                val entries = store.suggestions(catalog).associateBy { it.name }
+                assertTrue(!entries.getValue("Press").canDelete)
+                assertTrue(store.changeSuggestion(entries.getValue("press"), catalog, null))
+                val imported = entries.getValue("Imported")
+                assertEquals(1, imported.imported)
+                assertTrue(!store.changeSuggestion(imported, catalog, null))
+                assertTrue(store.changeSuggestion(imported, catalog, true))
+                val plan = store.savePlan(null, "Strength")
+                store.saveTemplate(plan, null, "A", listOf(row.copy(exercise = "Imported")))
+                val stale = entries.getValue("Unused")
+                store.pinCue("Unused", null, "Keep")
+                assertTrue(!store.changeSuggestion(stale, catalog, null))
+                db.close()
+            }
+            open(name).let { db ->
+                val store = LiftPlanStore(db, prefs)
+                val entries = store.suggestions(catalog).associateBy { it.name }
+                assertEquals(setOf("Press", "Unused", "Imported"), entries.keys)
+                assertTrue(entries.getValue("Unused").cue)
+                val hidden = entries.getValue("Imported")
+                assertTrue(hidden.hidden)
+                assertEquals(1, hidden.templates)
+                assertTrue("Imported" !in store.visibleAliasNames())
+                assertTrue(store.changeSuggestion(hidden, catalog, false))
+                assertTrue(store.suggestions(catalog).none { it.hidden })
+                assertEquals("Imported", db.liftWorkoutImportDao().sets("session").single().exercise)
+                assertEquals("foreign", db.liftPlanDao().pickerRows("other").single().id)
+                db.close()
+            }
+        } finally {
+            prefs.edit().clear().commit()
+            context.deleteDatabase(name)
+        }
     }
 
     private fun open(name: String): WhoopDatabase =

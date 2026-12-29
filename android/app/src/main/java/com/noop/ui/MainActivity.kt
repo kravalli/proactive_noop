@@ -1620,6 +1620,7 @@ internal fun NoopRoot(
     val context = LocalContext.current
     val prefs = remember { NoopPrefs.of(context) }
     val appViewModel: AppViewModel = viewModel()
+    PlanUpdateDialog(appViewModel)
 
     // #267: app-wide "came to foreground" hook, mirrors the iOS/macOS scenePhase == .active trigger.
     // requestSync(FOREGROUND) is a safe no-op when nothing's connected/bonded yet (e.g. during

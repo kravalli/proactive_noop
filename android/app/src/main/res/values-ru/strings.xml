@@ -2812,4 +2812,12 @@
     <string name="key_metric_outside">Вне диапазона</string>
     <string name="key_metric_no_range">Нет диапазона</string>
     <string name="key_metric_learning">Обучение</string>
+    <string name="strength_hr_chart">Пульс во время тренировки</string>
+    <string name="strength_hr_live">Сейчас · %1$s</string>
+    <string name="strength_hr_paused">Пауза · Текущие показания не отображаются на графике.</string>
+    <string name="strength_hr_empty">Для этой тренировки пока нет записей пульса.</string>
+    <string name="strength_hr_range">Записано · %1$d–%2$d уд/мин</string>
+    <string name="strength_hr_gaps">Цвета обозначают зоны пульса. Незатенённые пропуски означают отсутствие данных.</string>
+    <string name="strength_hr_shading">Затенённые участки обозначают паузы.</string>
+    <string name="strength_hr_close">Закрыть</string>
 </resources>

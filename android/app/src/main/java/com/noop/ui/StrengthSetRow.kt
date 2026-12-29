@@ -1,6 +1,13 @@
 package com.noop.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
@@ -17,6 +24,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+
+// Both separators occupy one character, preserving IME composition and selection offsets.
+internal val strengthWeightDisplay = VisualTransformation { input ->
+    TransformedText(AnnotatedString(input.text.replace(',', '.')), OffsetMapping.Identity)
+}
 
 @Composable
 internal fun StrengthSetRow(
@@ -84,10 +96,18 @@ private fun SetEntry(
     modifier: Modifier,
     alignment: TextAlign,
 ) {
+    var focused by remember { mutableStateOf(false) }
     BasicTextField(
+        cursorBrush = SolidColor(Palette.textPrimary),
+        visualTransformation = if (keyboard == KeyboardType.Decimal) strengthWeightDisplay else VisualTransformation.None,
         value = value,
         onValueChange = onChange,
         modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .background(
+                if (focused) Palette.accentMuted else androidx.compose.ui.graphics.Color.Transparent,
+                RoundedCornerShape(Metrics.actionRadius),
+            )
             .heightIn(min = Metrics.minTouchTarget)
             .semantics { contentDescription = label },
         singleLine = true,

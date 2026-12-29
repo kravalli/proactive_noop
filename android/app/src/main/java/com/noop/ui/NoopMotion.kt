@@ -67,12 +67,14 @@ import kotlinx.coroutines.delay
 fun rememberReduceMotion(): Boolean {
     if (LocalInspectionMode.current) return false
     val context = LocalContext.current
-    return remember(context) {
-        val scale = runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE)
-        }.getOrDefault(1f)
-        scale == 0f
-    }
+    return remember(context) { systemMotionReduced(context) }
+}
+
+internal fun systemMotionReduced(context: android.content.Context): Boolean {
+    val scale = runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE)
+    }.getOrDefault(1f)
+    return scale == 0f
 }
 
 /**

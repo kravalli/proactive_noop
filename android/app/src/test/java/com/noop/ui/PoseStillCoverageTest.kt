@@ -71,10 +71,13 @@ class PoseStillCoverageTest {
      * twin of Today's), gated the same way on `while (sleepSectionDrag.key != null)` — the same direct-
      * manipulation case, exempt for the same reason. Its only `withFrameNanos` IS that loop.
      *
+     * StrengthLive.kt scrolls the exercise strip only during an active long-press drag.
+     * Its frame loop ends on release or cancellation.
+     *
      * The distinction this file draws is idle-vs-driven, not animated-vs-still. Anything added here needs a
      * reason of that shape.
      */
-    private val directManipulation = setOf("TodayScreen.kt", "SleepScreen.kt")
+    private val directManipulation = setOf("TodayScreen.kt", "SleepScreen.kt", "StrengthLive.kt")
 
     private fun animatingFiles(): List<File> =
         uiDir().walkTopDown()

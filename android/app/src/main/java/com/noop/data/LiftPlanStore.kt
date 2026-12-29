@@ -17,6 +17,24 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class PickerHistory(val name: String, val strengthDetails: String?, val imported: Boolean, val count: Int)
+
+internal data class LocalSuggestion(
+    val name: String,
+    val rowId: String?,
+    val sets: Int,
+    val imported: Int,
+    val templates: Int,
+    val draft: Boolean,
+    val cue: Boolean,
+    val aliases: Boolean,
+    val ambiguous: Boolean,
+    val hidden: Boolean,
+) {
+    val canDelete get() = rowId != null && !ambiguous && sets == 0 && templates == 0 && !draft && !cue && !aliases
+    val keys get() = setOfNotNull(rowId?.let { "row:$it" }, "history:$name")
+}
+
 @Dao
 interface LiftPlanDao {
     @Query("SELECT * FROM liftPlan WHERE deviceId = :owner ORDER BY updatedAt DESC, id")
@@ -44,6 +62,25 @@ interface LiftPlanDao {
 
     @Query("SELECT name FROM liftExercise UNION SELECT exercise AS name FROM liftSet ORDER BY name COLLATE NOCASE")
     suspend fun exerciseNames(): List<String>
+
+    @Query("SELECT DISTINCT name FROM liftExercise WHERE deviceId <> :owner")
+    suspend fun otherExerciseNames(owner: String): List<String>
+
+    @Query("SELECT * FROM liftExercise WHERE deviceId = :owner")
+    suspend fun pickerRows(owner: String): List<LiftExerciseRow>
+
+    @Query("""
+        SELECT t.exercise AS name, t.strengthDetails, COALESCE(s.importKey <> '', 0) AS imported, COUNT(*) AS count
+        FROM liftSet t LEFT JOIN liftSession s ON s.id = t.sessionId
+        GROUP BY t.exercise, t.strengthDetails, imported
+    """)
+    suspend fun pickerHistory(): List<PickerHistory>
+
+    @Query("SELECT * FROM liftProgramItem")
+    suspend fun pickerTargets(): List<LiftProgramItemRow>
+
+    @Query("DELETE FROM liftExercise WHERE id = :id AND deviceId = :owner AND name = :name")
+    suspend fun deleteSuggestion(id: String, owner: String, name: String): Int
 
     @Upsert
     suspend fun putPlan(row: LiftPlanRow)
@@ -131,12 +168,74 @@ internal class LiftPlanStore(
         val targets: List<Target>,
         val actual: List<Actual>,
         val strength: StrengthState? = null,
+        val planId: String? = null,
+        val original: Map<String, Target> = emptyMap(),
+        val added: Map<String, Target> = emptyMap(),
     )
 
     fun plans() = dao.plans(OWNER)
     fun templates(planId: String) = dao.templates(planId, OWNER)
     fun completed() = dao.completed(OWNER)
     suspend fun exerciseNames() = dao.exerciseNames()
+    suspend fun suggestions(catalog: Set<String>) = withDraftLock {
+        db.withTransaction { readSuggestions(catalog) }
+    }
+
+    private suspend fun readSuggestions(catalog: Set<String>): List<LocalSuggestion> {
+        val rows = dao.pickerRows(OWNER).associateBy { it.name }
+        val otherNames = dao.otherExerciseNames(OWNER).toSet()
+        val history = dao.pickerHistory().filter {
+            it.strengthDetails?.let(::JSONObject)?.optString("catalog").isNullOrEmpty()
+        }.groupBy { it.name }
+        val templates = dao.pickerTargets()
+        val draftNames = readDraft()?.let(LiftPlanDraftCodec::referenceNames).orEmpty()
+        val hidden = prefs.getStringSet("picker-hidden", emptySet()).orEmpty()
+        val preferences = prefs.all
+        val names = rows.keys + history.keys + otherNames
+        return names.sortedWith(String.CASE_INSENSITIVE_ORDER).map { name ->
+            val row = rows[name]
+            val groups = history[name].orEmpty()
+            val entry = LocalSuggestion(
+                name, row?.id, groups.sumOf { it.count }, groups.filter { it.imported }.sumOf { it.count },
+                templates.count { references(it.exercise, it.strengthDetails, name) },
+                name in draftNames,
+                cue(name, null).isNotBlank(),
+                linkedNames(name, null).isNotEmpty() || preferences.any { (key, value) ->
+                    key.startsWith("aliases:") && value is Set<*> && name in value
+                },
+                name in catalog || name in otherNames || row?.primaryMuscle != null || row?.secondaryMuscles != null,
+                false,
+            )
+            entry.copy(hidden = entry.keys.any { it in hidden })
+        }
+    }
+
+    suspend fun changeSuggestion(entry: LocalSuggestion, catalog: Set<String>, hide: Boolean?): Boolean =
+        withDraftLock {
+            db.withTransaction {
+                val current = readSuggestions(catalog).firstOrNull { it == entry } ?: return@withTransaction false
+                if (hide == null) {
+                    !current.hidden && current.canDelete && dao.deleteSuggestion(checkNotNull(current.rowId), OWNER, current.name) == 1
+                } else {
+                    val keys = prefs.getStringSet("picker-hidden", emptySet()).orEmpty()
+                    val updated = if (hide) keys + current.keys else keys - current.keys
+                    prefs.edit().putStringSet("picker-hidden", updated).commit()
+                }
+            }
+        }
+
+    private fun references(exercise: String, details: String?, name: String): Boolean {
+        val metadata = details?.let(::JSONObject)
+        if (exercise == name && metadata?.optString("catalog").isNullOrEmpty()) return true
+        val alternatives = metadata?.optJSONArray("alternatives") ?: return false
+        return (0 until alternatives.length()).any { alternatives.getString(it) == name }
+    }
+
+    suspend fun visibleAliasNames(): List<String> = withDraftLock {
+        val hidden = prefs.getStringSet("picker-hidden", emptySet()).orEmpty()
+        dao.exerciseNames().filterNot { "history:$it" in hidden }
+    }
+
     data class Performance(val session: LiftSessionRow, val sets: List<LiftSetEntity>)
 
     private fun identity(name: String, catalogId: String?) = catalogId?.let { "catalog:$it" } ?: "local:$name"
@@ -213,7 +312,7 @@ internal class LiftPlanStore(
                     target.low, target.high, targetWeightKg = target.kg, restSec = target.rest, strengthDetails = target.details().toString(),
                 )
             })
-            dao.rememberExercises(targets.map { it.exercise.trim() }.distinct().map {
+            dao.rememberExercises(targets.filter { it.catalogId == null }.map { it.exercise.trim() }.distinct().map {
                 LiftExerciseRow(newId(), OWNER, it, createdAt = stamp)
             })
             if (programId == null) {
@@ -258,7 +357,7 @@ internal class LiftPlanStore(
             val pending = targets(programId)
             val stamp = now()
             check(pending.isNotEmpty() && !dao.hasStart(OWNER, stamp))
-            Draft(newId(), programId, program.name, stamp, pending, emptyList())
+            Draft(newId(), programId, program.name, stamp, pending, emptyList(), planId = planId)
         }
         writeDraft(draft)
         draft
@@ -268,10 +367,45 @@ internal class LiftPlanStore(
         val draft = checkNotNull(openDraft())
         check(draft.id == id)
         val targets = state.pages.mapIndexed { index, page ->
-            val previous = draft.targets.getOrNull(index)?.takeIf { it.exercise == page.name }
+            val previousIndex = draft.strength?.pages?.indexOfFirst { it.id == page.id } ?: index
+            val previous = draft.targets.getOrNull(previousIndex)?.takeIf { it.exercise == page.name }
             previous ?: Target(page.name, page.rows.size.coerceAtLeast(1), null, null, null, page.rest)
         }
-        draft.copy(strength = state, targets = targets, actual = state.actuals()).also(::writeDraft)
+        val original = if (draft.planId != null && draft.strength == null &&
+            state.pages.size == draft.targets.size
+        ) {
+            state.pages.map { it.id }.zip(draft.targets).toMap()
+        } else draft.original
+        val added = if (original.isEmpty()) emptyMap() else buildMap {
+            for (page in state.pages) {
+                val source = page.sourceId
+                if (source in original || source in this) continue
+                val target = draft.added[source] ?: page.takeIf { it.planned.isBlank() }?.let {
+                    Target(it.name, 1, null, null, null, it.rest, it.catalogId, alternatives = it.alternatives)
+                }
+                if (target != null) put(source, target)
+            }
+        }
+        draft.copy(strength = state, targets = targets, actual = state.actuals(), original = original, added = added)
+            .also(::writeDraft)
+    }
+
+    suspend fun offer(draft: Draft): PlanChange? {
+        val change = draft.planChange() ?: return null
+        return db.withTransaction { change.takeIf { matches(it) } }
+    }
+
+    private suspend fun matches(change: PlanChange): Boolean {
+        val program = dao.program(change.programId, OWNER) ?: return false
+        return program.name == change.name && dao.plan(change.planId, OWNER) != null &&
+            dao.memberships(change.planId).any { it.programId == change.programId } &&
+            targets(change.programId) == change.before
+    }
+
+    suspend fun updatePlan(change: PlanChange): Boolean = db.withTransaction {
+        if (!matches(change)) return@withTransaction false
+        saveTemplate(change.planId, change.programId, change.name, change.after)
+        true
     }
 
     suspend fun log(draftId: String, actual: Actual): Draft = withDraftLock {
@@ -365,6 +499,20 @@ internal class LiftPlanStore(
 }
 
 private object LiftPlanDraftCodec {
+    fun referenceNames(draft: LiftPlanStore.Draft): Set<String> = buildSet {
+        val record = JSONObject(encode(draft))
+        for (key in listOf("targets", "original", "added")) {
+            val targets = record.optJSONArray(key) ?: continue
+            for (index in 0 until targets.length()) {
+                val target = targets.getJSONObject(index)
+                val details = target.optJSONObject("details")
+                if (details?.optString("catalog").isNullOrEmpty()) add(target.getString("exercise"))
+                val alternatives = details?.optJSONArray("alternatives") ?: continue
+                for (i in 0 until alternatives.length()) add(alternatives.getString(i))
+            }
+        }
+    }
+
     fun encode(draft: LiftPlanStore.Draft): String = JSONObject()
         .put("strength", draft.strength?.encode())
         .put("version", 1)
@@ -372,15 +520,21 @@ private object LiftPlanDraftCodec {
         .put("program", draft.programId)
         .put("name", draft.name)
         .put("started", draft.started)
-        .put("targets", JSONArray(draft.targets.map {
-            JSONObject().put("exercise", it.exercise).put("sets", it.sets)
-                .put("details", it.details())
-                .put("low", it.low).put("high", it.high).put("kg", it.kg).put("rest", it.rest)
-        }))
+        .put("plan", draft.planId)
+        .put("original", encodeEntries(draft.original))
+        .put("added", encodeEntries(draft.added))
+        .put("targets", JSONArray(draft.targets.map(::encodeTarget)))
         .put("actual", JSONArray(draft.actual.map {
             JSONObject().put("exercise", it.exercise).put("reps", it.reps).put("kg", it.kg)
         }))
         .toString()
+
+    private fun encodeEntries(entries: Map<String, LiftPlanStore.Target>) =
+        JSONArray(entries.map { (id, target) -> encodeTarget(target).put("id", id) })
+
+    private fun encodeTarget(target: LiftPlanStore.Target) = JSONObject()
+        .put("exercise", target.exercise).put("sets", target.sets).put("details", target.details())
+        .put("low", target.low).put("high", target.high).put("kg", target.kg).put("rest", target.rest)
 
     fun decode(encoded: String): LiftPlanStore.Draft {
         val record = JSONObject(encoded)
@@ -389,26 +543,36 @@ private object LiftPlanDraftCodec {
         val actual = record.getJSONArray("actual")
         return LiftPlanStore.Draft(
             record.getString("id"), record.getString("program"), record.getString("name"), record.getLong("started"),
-            List(targets.length()) { index ->
-                val row = targets.getJSONObject(index)
-                val details = row.optJSONObject("details")
-                val alternatives = details?.optJSONArray("alternatives")
-                LiftPlanStore.Target(
-                    row.getString("exercise"), row.getInt("sets"),
-                    if (row.isNull("low")) null else row.getInt("low"),
-                    if (row.isNull("high")) null else row.getInt("high"),
-                    if (row.isNull("kg")) null else row.getDouble("kg"),
-                    if (row.isNull("rest")) null else row.getInt("rest"),
-                    details?.optString("catalog")?.ifBlank { null }, details?.optInt("warmups") ?: 0,
-                    List(alternatives?.length() ?: 0) { checkNotNull(alternatives).getString(it) },
-                )
-            },
+            List(targets.length()) { decodeTarget(targets.getJSONObject(it)) },
             List(actual.length()) { index ->
                 val row = actual.getJSONObject(index)
                 LiftPlanStore.Actual(row.getInt("exercise"), row.getInt("reps"),
                     if (row.isNull("kg")) null else row.getDouble("kg"))
             },
             record.optJSONObject("strength")?.let(StrengthState::decode),
+            record.optString("plan").ifBlank { null },
+            decodeEntries(record.optJSONArray("original")),
+            decodeEntries(record.optJSONArray("added")),
+        )
+    }
+
+    private fun decodeEntries(values: JSONArray?): Map<String, LiftPlanStore.Target> =
+        if (values == null) emptyMap() else (0 until values.length()).associate {
+            val entry = values.getJSONObject(it)
+            entry.getString("id") to decodeTarget(entry)
+        }
+
+    private fun decodeTarget(row: JSONObject): LiftPlanStore.Target {
+        val details = row.optJSONObject("details")
+        val alternatives = details?.optJSONArray("alternatives")
+        return LiftPlanStore.Target(
+            row.getString("exercise"), row.getInt("sets"),
+            if (row.isNull("low")) null else row.getInt("low"),
+            if (row.isNull("high")) null else row.getInt("high"),
+            if (row.isNull("kg")) null else row.getDouble("kg"),
+            if (row.isNull("rest")) null else row.getInt("rest"),
+            details?.optString("catalog")?.ifBlank { null }, details?.optInt("warmups") ?: 0,
+            List(alternatives?.length() ?: 0) { checkNotNull(alternatives).getString(it) },
         )
     }
 }

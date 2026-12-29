@@ -2930,4 +2930,12 @@
     <string name="key_metric_outside">Außerhalb</string>
     <string name="key_metric_no_range">Kein Bereich</string>
     <string name="key_metric_learning">Lernphase</string>
+    <string name="strength_hr_chart">Herzfrequenz im Training</string>
+    <string name="strength_hr_live">Live · %1$s</string>
+    <string name="strength_hr_paused">Pausiert · Live-Werte werden im Diagramm nicht erfasst.</string>
+    <string name="strength_hr_empty">Für dieses Training wurde noch keine Herzfrequenz aufgezeichnet.</string>
+    <string name="strength_hr_range">Aufgezeichnet · %1$d–%2$d bpm</string>
+    <string name="strength_hr_gaps">Die Farben zeigen deine Herzfrequenzzonen. Nicht schattierte Lücken weisen auf fehlende Messwerte hin.</string>
+    <string name="strength_hr_shading">Schattierte Bereiche zeigen Pausen.</string>
+    <string name="strength_hr_close">Schließen</string>
 </resources>

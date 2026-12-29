@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -1541,7 +1542,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // strain already counts this HR (same live stream the store persists), so it's a per-session
     // annotation, not a double-count. Mirrors macOS AppModel.
 
-    /** A manual workout in progress. [samples] accumulate from the smoothed live bpm; [liveStrain] is
+    /** Strength samples use live packet arrivals. Other workouts use smoothed live bpm. [liveStrain] is
      *  recomputed as the window grows so the active card shows strain building in real time. */
     data class ActiveWorkout(
         val startMs: Long,
@@ -1558,6 +1559,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val pausedAtMs: Long? = null,
         val pausedDurationMs: Long = 0L,
         val strengthDraftId: String? = null,
+        val completedPauses: List<LongRange> = emptyList(),
     )
 
     private val _activeWorkout = MutableStateFlow<ActiveWorkout?>(null)
@@ -1652,6 +1654,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     pausedAtMs = w.pausedAtMs,
                     pausedDurationMs = w.pausedDurationMs,
                     strengthDraftId = w.strengthDraftId,
+                    completedPauses = w.completedPauses,
                 ),
             )
         }
@@ -1705,8 +1708,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Legacy snapshots use zero for both an unavailable score and a calculated zero.
             hasLiveStrain = snap.liveStrain != 0.0 || calculateLiveWorkoutStrain(snap.samples) == 0.0,
             strengthDraftId = snap.strengthDraftId,
+            completedPauses = snap.completedPauses,
             pausedAtMs = snap.pausedAtMs, pausedDurationMs = snap.pausedDurationMs,
         )
+    }
+
+    internal fun resumeStrength(draftId: String) {
+        val workout = _activeWorkout.value ?: return
+        if (workout.strengthDraftId == draftId && workout.pausedAtMs != null && !finishingStrength) {
+            toggleWorkoutPause()
+        }
     }
 
     fun toggleWorkoutPause() {
@@ -1717,7 +1728,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             w.copy(pausedAtMs = now)
         } else {
             if (w.gpsEnabled) GpsSession.resume()
-            w.copy(pausedAtMs = null, pausedDurationMs = w.pausedDurationMs + (now - w.pausedAtMs))
+            w.copy(
+                pausedAtMs = null,
+                pausedDurationMs = w.pausedDurationMs + (now - w.pausedAtMs),
+                completedPauses = if (w.strengthDraftId != null && now > w.pausedAtMs) {
+                    w.completedPauses + listOf(w.pausedAtMs..now)
+                } else w.completedPauses,
+            )
         }
         _activeWorkout.value = updated
         persistNonGpsWorkout(updated)
@@ -1843,6 +1860,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         openActiveWorkout()
     }
 
+    internal val planOffer = MutableStateFlow<com.noop.data.PlanChange?>(null)
+    internal val planUpdateFailed = MutableStateFlow(false)
+
+    internal fun resolvePlanOffer(update: Boolean) {
+        val change = planOffer.value ?: return
+        if (!planOffer.compareAndSet(change, null) || !update) return
+        viewModelScope.launch {
+            try {
+                planUpdateFailed.value = !strengthStore.updatePlan(change)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("Strength", "Plan update failed", failure)
+                planUpdateFailed.value = true
+            }
+        }
+    }
+
     private var finishingStrength = false
 
     private fun finishStrength(workout: ActiveWorkout, row: WorkoutRow?) {
@@ -1873,6 +1908,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 activeWorkoutStore.clear()
                 _activeWorkout.value = null
                 _lastWorkout.value = row
+                // A tracked workout can be saved with HR but no completed sets.
+                // Its planned structure can still have changed.
+                if (draft != null && draft.id == id) {
+                    planOffer.value = strengthStore.offer(draft)
+                }
             } catch (failure: IllegalStateException) {
                 android.util.Log.w("Strength", "Draft unavailable", failure)
             } catch (failure: android.database.sqlite.SQLiteException) {
@@ -2010,9 +2050,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             method = NoopPrefs.effortMethod(appContext), sex = profileStore.sex,
         )
 
-    /** Append the current smoothed bpm to the active workout and recompute its running strain. Called
-     *  from ingestHr on every fresh sample; a no-op when no workout is running. */
-    private fun captureWorkoutSample(bpm: Int) {
+    private fun captureWorkoutSample(bpm: Int, arrival: WhoopBleClient.LiveReading? = null) {
         // `_activeWorkout` (declared further down) can still be null HERE: the HR collector in the first
         // init block can fire ingestHr -> captureWorkoutSample INLINE during construction (a StateFlow
         // replays its current value to a new collector), before this field's initializer has run — the
@@ -2020,14 +2058,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // never null. (Fixes the NPE in @maddognik's ADB: captureWorkoutSample -> getValue on null.)
         @Suppress("UNNECESSARY_SAFE_CALL")
         val w = _activeWorkout?.value ?: return
-        if (w.pausedAtMs != null) return
-        // One sample a second. This runs on every LiveState emission that carries a heart rate — any field
-        // changing, not only the rate — so a second often arrives more than once with one `ts`, and Effort
-        // credits a zero gap with a full second (`StrainScorer.sampleDurationsMinutes`): each repeat counted
-        // as another second of effort, live and in the saved workout. A refused reading still reaches the peak: the
-        // rate moving is often why this ran, so it can be a within-second high; only the peak is published for it,
-        // with no rescore and no snapshot. Twin of iOS `ActiveWorkout.recordSample`.
-        val ts = System.currentTimeMillis() / 1000
+        val ts = w.sampleSecond(arrival, System.currentTimeMillis()) ?: return
+        // Count each second once for effort, but retain a higher within-second peak.
         if (w.samples.lastOrNull()?.ts == ts) {
             if (bpm > w.peakHr) _activeWorkout.value = w.copy(peakHr = bpm)
             return
@@ -2732,6 +2764,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // snapshot so an OS kill mid-session can still be ended + saved (#529). Order matters: a live GPS
         // session wins; the non-GPS path only fills in when [_activeWorkout] is still null.
         rehydrateActiveNonGpsWorkout()
+        // StateFlow replays the last packet on subscription. Only new arrivals
+        // belong in the trace, even when consecutive packets carry identical bpm.
+        viewModelScope.launch {
+            ble.liveReading.drop(1).collect { reading ->
+                if (reading != null) captureWorkoutSample(reading.bpm, reading)
+            }
+        }
     }
 
     /** Flip auto-sync. Persists and, on enable, kicks an immediate import; thereafter it catches up on
@@ -3547,3 +3586,18 @@ internal fun elapsedClock(elapsedS: Long): String {
  */
 internal fun resolveSelectedModel(recorded: WhoopModel?, remembered: WhoopModel?): WhoopModel =
     recorded ?: remembered ?: WhoopModel.WHOOP4
+
+/** Strength recording accepts only packet arrivals. Cached LiveState emissions
+ * continue to drive the smoothed readout and the existing non-strength path. */
+internal fun AppViewModel.ActiveWorkout.sampleSecond(
+    arrival: WhoopBleClient.LiveReading?,
+    nowMs: Long,
+): Long? {
+    if (pausedAtMs != null) return null
+    if (strengthDraftId == null) return if (arrival == null) nowMs / 1000 else null
+    if (arrival == null || arrival.freshBpm(nowMs) == null) return null
+    val earliest = maxOf(startMs, completedPauses.lastOrNull()?.last ?: startMs)
+    if (arrival.receivedMs < earliest) return null
+    val second = arrival.receivedMs / 1000
+    return second.takeUnless { it < (samples.lastOrNull()?.ts ?: 0L) }
+}

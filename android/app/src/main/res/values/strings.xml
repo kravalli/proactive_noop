@@ -2946,4 +2946,12 @@
     <string name="key_metric_outside">Outside range</string>
     <string name="key_metric_no_range">No range</string>
     <string name="key_metric_learning">Learning</string>
+    <string name="strength_hr_chart">Workout heart rate</string>
+    <string name="strength_hr_live">Live · %1$s</string>
+    <string name="strength_hr_paused">Paused · Live readings are excluded from the chart.</string>
+    <string name="strength_hr_empty">No heart rate recorded for this workout yet.</string>
+    <string name="strength_hr_range">Recorded · %1$d–%2$d bpm</string>
+    <string name="strength_hr_gaps">Colors show your heart rate zones. Unshaded gaps indicate missing readings.</string>
+    <string name="strength_hr_shading">Shaded intervals show pauses.</string>
+    <string name="strength_hr_close">Close</string>
 </resources>

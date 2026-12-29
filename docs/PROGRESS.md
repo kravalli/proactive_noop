@@ -19,6 +19,84 @@ follow-ups in its working tree. Earlier feature records below retain their origi
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
 
+## 007 Combined Android strength workout field build
+
+The local branch codex/007-combined-workout integrates the seven follow-ups on
+4fad0d0c. It includes logger commit d66d5a54, the recovered plan-update snapshot
+fe15a792, graph commit 3e1b28e0 and the local pause, rest, exercise management
+and picker changes. The chart uses SW-09b to keep SW-09a for pause and resume.
+
+- SW-09a and SW-09b — The API 34 Demo run verified the paused header, chart
+  dismissal, retained deadline and automatic resume on set completion. The
+  separate pause and graph build passed the paired Samsung check before integration.
+- SW-02, SW-03, SW-05 and SW-07 — The seeded logger passed focus, decimal,
+  inline notes, category display, undo, expiry, quiet motion, reordering and
+  removal checks. Reordering preserved timer ownership. Removal cleared it.
+- SW-03c and SW-03d — The plan test verified one workout save and both template
+  choices. The picker test verified hiding and restoring a local suggestion.
+  Local screenshots are in android/captures/007-combined.
+- Full JVM regression reported 6,842 passed, six skipped and zero failures.
+  Full, Demo and Demo instrumentation APKs built. All four connected tests passed.
+  The Full APK installed in place on the paired Samsung. The installed SHA-256
+  matched the build, beginning 793E2BF392F34795.
+- Field testing and independent review of the integrated diff remain open.
+  Check sustained loss, TalkBack
+  and joint plan changes after reordering before merge.
+
+### 007 Strength HR dropout correction
+
+SW-09b.1 uses live packet arrival times for strength recording. The recorder
+ignores cached state updates, the initial replay, paused readings and packets
+predating the session or latest resume. Equal readings in successive seconds
+remain distinct. The graph regression verifies a break across a simulated
+dropout and reconnect. Both debug builds passed. After regenerating the Room
+schema snapshot, 20 focused tests passed. Full JVM regression reported 6,844
+passed, six skipped and zero failures. All four API 34 workout tests passed.
+
+The Full debug APK installed in place on the Samsung. Its SHA-256 matched the
+local build, beginning 8F4E214C8412085E. A full planned workout and a sustained
+physical signal loss remain open for field testing before merge.
+
+### 007 Exercise note and plan prompt
+
+SW-07a now offers one Note per exercise. Existing workout notes remain in
+history. SW-03d evaluates plan changes after a successful tracked save even
+when no sets were checked. Freehand and unchanged templates skip the offer.
+The phone check confirmed agreement between the latest tracked workout's
+duration and HR summary and the underlying records. It had no linked set log,
+so the original template and edits could not be verified from history.
+
+The 23 focused tests passed, including a reordered template without completed
+sets. Full JVM regression reported 6,844 passed, six skipped and zero failures.
+Full and Demo debug APKs built. All four API 34 workout tests passed, including
+the single inline note, preservation of legacy text and both plan choices.
+The updated build awaits physical verification.
+
+### 007 Combined field verification
+
+The wearer confirmed the combined workout flow on the Samsung. The installed
+Full debug APK matched the tested build, SHA-256 prefix C95923CAA5F78EE8.
+The completed strength log and linked workout agreed on both timestamps.
+The saved active duration was consistent with elapsed time less pauses.
+The saved average matched the integer-truncated mean of the strap readings
+for that interval, and the peak matched exactly. The completed set log was
+linked. The final records do not retain individual pause boundaries or the
+exact live sample stream. Sustained signal loss, TalkBack and independent
+review of the integrated diff remain open before merge.
+
+### 007 Combined workout localization review
+
+PR #26 localizes the picker, removal warning, plan summary and HR chart.
+All 46 strength resources have matching placeholders in nine Android locales.
+The independent Codex reviewer checked the combined diff at 3fdb418b against
+4fad0d0c and the localization follow-up against 3fdb418b. No blocking logic
+findings remained. The localization findings were corrected.
+
+The local i18n audit against origin/main, source hygiene and protocol checks
+passed. Full and Demo debug APKs built. The Full JVM suite reported 6,844
+passed, six skipped and zero failures. All four API 34 workout tests passed.
+Sustained signal loss and TalkBack remain open.
+
 ## 004 Android Today hierarchy (2026-12-27)
 
 Implemented on `codex/004-today-hierarchy` against `1b9a0553`. The default order leads with Charge, Rest and Effort, then eligible guidance, the session entry, overnight context and Recovery Vitals. The existing saved-order decoder and visibility keys remain in use. The header uses the profile avatar for Settings and an overflow icon for More. The status row expands to show sync details and customization.

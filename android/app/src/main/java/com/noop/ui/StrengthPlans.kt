@@ -72,7 +72,7 @@ private data class TemplateEdit(
     val targets: List<LiftPlanStore.Target>,
 )
 
-private data class TargetPrompt(val index: Int?, val target: LiftPlanStore.Target?, val names: List<String>)
+private data class TargetPrompt(val index: Int?, val target: LiftPlanStore.Target?)
 private data class ActualPrompt(val exercise: String, val index: Int?, val saved: LiftSetEntity? = null)
 private data class Confirmation(val title: Int, val action: suspend () -> Unit)
 
@@ -346,7 +346,7 @@ private fun StrengthPlansDialog(store: LiftPlanStore, initialPage: PlanPage, onC
                                     templateEdit = edit.copy(targets = reordered)
                                 }
                                 PlanAction(R.string.l10n_today_screen_edit_5301648d, !busy) {
-                                    run { targetPrompt = TargetPrompt(index, target, store.exerciseNames()) }
+                                    run { targetPrompt = TargetPrompt(index, target) }
                                 }
                                 PlanAction(R.string.lift_plans_remove, !busy) {
                                     templateEdit = edit.copy(targets = edit.targets.filterIndexed { i, _ -> i != index })
@@ -355,7 +355,7 @@ private fun StrengthPlansDialog(store: LiftPlanStore, initialPage: PlanPage, onC
                             } }
                         }
                         PlanAction(R.string.lift_plans_add_exercise, !busy) {
-                            run { targetPrompt = TargetPrompt(null, null, store.exerciseNames()) }
+                            run { targetPrompt = TargetPrompt(null, null) }
                         }
                     }
                     PlanPage.Active -> if (currentDraft != null) {
@@ -488,7 +488,7 @@ private fun StrengthPlansDialog(store: LiftPlanStore, initialPage: PlanPage, onC
     }
 
     targetPrompt?.let { prompt ->
-        TargetEditor(prompt, { targetPrompt = null }) { saved ->
+        TargetEditor(store, prompt, { targetPrompt = null }) { saved ->
             val previous = checkNotNull(templateEdit)
             val targets = previous.targets.toMutableList()
             if (prompt.index == null) targets += saved else targets[prompt.index] = saved
@@ -549,6 +549,9 @@ private fun PlanMoveButtons(name: String, index: Int, size: Int, enabled: Boolea
 private fun PlanField(value: String, edit: (String) -> Unit, label: Int, keyboard: KeyboardType = KeyboardType.Text) {
     OutlinedTextField(
         value, edit, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        visualTransformation = if (keyboard == KeyboardType.Decimal) strengthWeightDisplay
+            else androidx.compose.ui.text.input.VisualTransformation.None,
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(cursorColor = Palette.textPrimary),
         label = { Text(stringResource(label)) }, keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
@@ -568,7 +571,7 @@ private fun ActualDescription(set: Int, reps: Int, kg: Double?) {
 }
 
 @Composable
-private fun TargetEditor(prompt: TargetPrompt, cancel: () -> Unit, save: (LiftPlanStore.Target) -> Unit) {
+private fun TargetEditor(store: LiftPlanStore, prompt: TargetPrompt, cancel: () -> Unit, save: (LiftPlanStore.Target) -> Unit) {
     val current = prompt.target
     var picker by remember { mutableStateOf(false) }
     var alternative by remember { mutableStateOf(false) }
@@ -586,7 +589,7 @@ private fun TargetEditor(prompt: TargetPrompt, cancel: () -> Unit, save: (LiftPl
             warmups.ifBlank { "0" }.toInt().also { require(it in 0..100) }, alternatives)
     }.getOrNull()
     if (picker) {
-        ExercisePicker(prompt.names, { picker = false }) { choice ->
+        ExercisePicker(store, { picker = false }, nameOnly = alternative) { choice ->
             if (alternative) alternatives = alternatives + choice.name
             else {
                 name = choice.name

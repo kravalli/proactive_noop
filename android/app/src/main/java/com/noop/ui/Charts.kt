@@ -537,7 +537,11 @@ fun LineChart(
                     val baselineY = baselineValue?.let {
                         yForValue(it, cleanValues, size.height, topPad, bottomPad, yDomain)
                     }
-                    if (pts.isEmpty()) {
+                    if (cleanValues.size == 1 && showsPoints && xDomain != null) {
+                        val point = Offset(size.width * xFracs.first(), size.height / 2)
+                        val tint = cleanPointColors?.first() ?: color
+                        onDrawBehind { drawCircle(tint, strokePx * 1.2f, point) }
+                    } else if (pts.isEmpty()) {
                         onDrawBehind { drawBaseline() }
                     } else {
                         val segments = lineChartSegmentRanges(pts.size, cleanSegmentIds)
@@ -632,7 +636,10 @@ fun LineChart(
                             // A one-reading segment has no visible stroke. Method-segmented trends retain
                             // a small point so neither side of a method transition disappears.
                             if (cleanSegmentIds != null) {
-                                for (point in pts) drawCircle(color = color, radius = 2.5f, center = point)
+                                for ((index, point) in pts.withIndex()) {
+                                    val tint = cleanPointColors?.get(index) ?: color
+                                    drawCircle(color = tint, radius = 2.5f, center = point)
+                                }
                             }
                         }
                     }
@@ -742,8 +749,8 @@ fun MultiLineChart(
  * guessing, the same stance the rest of this file takes.
  */
 internal fun xFractions(count: Int, timestamps: List<Long>?, xDomain: LongRange? = null): List<Float> {
-    if (count <= 1) return List(count) { 0f }
-    val indexFractions = { List(count) { it.toFloat() / (count - 1) } }
+    if (count == 0) return emptyList()
+    val indexFractions = { List(count) { it.toFloat() / (count - 1).coerceAtLeast(1) } }
     if (timestamps == null || timestamps.size != count) return indexFractions()
     if (timestamps.zipWithNext().any { (a, b) -> b < a }) return indexFractions()
     if (xDomain != null && xDomain.first < xDomain.last && timestamps.all { it in xDomain }) {

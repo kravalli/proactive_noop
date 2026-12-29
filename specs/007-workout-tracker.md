@@ -162,3 +162,10 @@ workout export imports offline and can be retried safely. Users can create a mul
 start a template and review the sets they logged. Parity claims have evidence, any storage and
 backup decisions are recorded, and all applicable automated, manual and hardware checks pass.
 
+
+### Android picker cleanup
+
+FR-09 uses local strength preferences for visibility. No schema or backup changes.
+- AC-07-P1. Verify both pickers distinguish local rows, history-only names and catalog IDs. Protect ambiguous collisions.
+- AC-07-P2. Review set, template, draft, cue and alias references. Recheck under transaction before deleting one unused local ID. Test stale selections.
+- AC-07-P3. Hide and restore individual suggestions across restart, including history-only names. Check custom entry, alternatives and live logging in Demo.
