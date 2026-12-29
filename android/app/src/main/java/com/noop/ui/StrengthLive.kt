@@ -225,7 +225,7 @@ internal fun StrengthLive(
                     actionsOpen = false
                     restSettings = page
                 })
-                if (page != null) DropdownMenuItem(text = { Text("Remove exercise") }, onClick = {
+                if (page != null) DropdownMenuItem(text = { Text(stringResource(R.string.strength_remove_exercise)) }, onClick = {
                     actionsOpen = false
                     removingPage = page
                 })
@@ -263,7 +263,7 @@ internal fun StrengthLive(
             }
             if (state.pages.isNotEmpty()) {
                 TextButton(onClick = { list = true }, modifier = Modifier.heightIn(min = Metrics.minTouchTarget)) {
-                    Text("${pager.currentPage + 1}/${state.pages.size}")
+                    Text(stringResource(R.string.strength_position, pager.currentPage + 1, state.pages.size))
                 }
             }
             val liveLabel = if (fresh) "$bpm bpm · Zone $zone" else "HR unavailable"
@@ -393,7 +393,7 @@ internal fun StrengthLive(
                         }
                         val cue = remember(page.id, cueRevision) { vm.strengthStore.cue(page.name, page.catalogId) }
                         if (cue.isNotBlank()) {
-                            Text("${stringResource(R.string.strength_cue)} · $cue", color = Palette.textSecondary)
+                            Text(stringResource(R.string.strength_cue_value, stringResource(R.string.strength_cue), cue), color = Palette.textSecondary)
                         }
                         if (page.note.isNotBlank()) {
                             InlineStrengthNote(R.string.strength_exercise_note, page.note) { note = page }
@@ -549,13 +549,14 @@ internal fun StrengthLive(
     removingPage?.let { page ->
         AlertDialog(
             onDismissRequest = { removingPage = null },
-            title = { Text("Remove ${page.name}?") },
+            title = { Text(stringResource(R.string.strength_remove_title, page.name)) },
             text = {
                 val count = page.rows.count { it.done }
-                Text(if (count > 0) {
-                    val sets = if (count == 1) "1 completed set" else "$count completed sets"
-                    "This removes $sets from the workout. Completed sets won’t appear in history. The exercise note and pending sets will also be lost."
-                } else "This removes the exercise, its sets and note from this workout.")
+                Text(when (count) {
+                    0 -> stringResource(R.string.strength_remove_empty)
+                    1 -> stringResource(R.string.strength_remove_one)
+                    else -> stringResource(R.string.strength_remove_many, count)
+                })
             },
             confirmButton = {
                 TextButton(onClick = {

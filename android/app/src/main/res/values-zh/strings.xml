@@ -2887,4 +2887,12 @@
     <string name="key_metric_outside">超出范围</string>
     <string name="key_metric_no_range">无范围</string>
     <string name="key_metric_learning">学习中</string>
+    <string name="strength_hr_chart">训练心率</string>
+    <string name="strength_hr_live">实时 · %1$s</string>
+    <string name="strength_hr_paused">已暂停 · 实时读数不计入图表。</string>
+    <string name="strength_hr_empty">本次训练尚未记录心率。</string>
+    <string name="strength_hr_range">已记录 · %1$d–%2$d 次/分钟</string>
+    <string name="strength_hr_gaps">颜色代表心率区间，非阴影空白处表示缺少读数。</string>
+    <string name="strength_hr_shading">阴影区域表示暂停。</string>
+    <string name="strength_hr_close">关闭</string>
 </resources>

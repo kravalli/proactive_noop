@@ -8,7 +8,14 @@ internal data class PlanChange(
     val name: String,
     val before: List<Target>,
     val after: List<Target>,
-    val summary: List<String>,
+    val summary: List<PlanChangeLine>,
+)
+
+internal data class PlanChangeLine(
+    val label: String,
+    val order: Boolean = false,
+    val sets: String? = null,
+    val warmups: String? = null,
 )
 
 internal fun LiftPlanStore.Draft.planChange(): PlanChange? {
@@ -16,16 +23,17 @@ internal fun LiftPlanStore.Draft.planChange(): PlanChange? {
     if (original.isEmpty() || programId.isBlank()) return null
     val pages = strength?.pages.orEmpty().groupBy { it.sourceId }
     val after = mutableListOf<Target>()
-    val summary = mutableListOf<String>()
+    val summary = mutableListOf<PlanChangeLine>()
     val retained = pages.keys.filter { it in original }
     if (retained != original.keys.filter { it in pages }) {
         val positions = original.keys.withIndex().associate { it.value to it.index + 1 }
-        summary += "Order: " + retained.joinToString(" → ") { id ->
+        val order = retained.joinToString(" → ") { id ->
             "${positions.getValue(id)}. ${original.getValue(id).exercise}"
         }
+        summary += PlanChangeLine(order, order = true)
     }
     for ((index, entry) in original.entries.withIndex()) {
-        if (entry.key !in pages) summary += "− ${index + 1}. ${entry.value.exercise}"
+        if (entry.key !in pages) summary += PlanChangeLine("− ${index + 1}. ${entry.value.exercise}")
     }
     for ((id, parts) in pages) {
         val page = parts.first()
@@ -39,15 +47,15 @@ internal fun LiftPlanStore.Draft.planChange(): PlanChange? {
                 Target(page.name, sets, null, null, null, page.rest, page.catalogId, warmups, page.alternatives)
             } else continue
             after += target.copy(sets = sets, warmups = warmups)
-            summary += "+ ${after.size}. ${target.exercise} · $sets sets, $warmups warm-ups"
+            summary += PlanChangeLine("+ ${after.size}. ${target.exercise}", sets = sets.toString(), warmups = warmups.toString())
         } else {
             after += old.copy(sets = sets, warmups = warmups)
             if (old.sets != sets || old.warmups != warmups) {
-                val counts = buildList {
-                    if (old.sets != sets) add("${old.sets} → $sets sets")
-                    if (old.warmups != warmups) add("${old.warmups} → $warmups warm-ups")
-                }
-                summary += "${after.size}. ${old.exercise} · " + counts.joinToString(", ")
+                summary += PlanChangeLine(
+                    "${after.size}. ${old.exercise}",
+                    sets = if (old.sets != sets) "${old.sets} → $sets" else null,
+                    warmups = if (old.warmups != warmups) "${old.warmups} → $warmups" else null,
+                )
             }
         }
     }

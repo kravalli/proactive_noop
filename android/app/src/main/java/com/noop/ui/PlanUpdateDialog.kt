@@ -9,6 +9,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.noop.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -18,8 +20,8 @@ internal fun PlanUpdateDialog(vm: AppViewModel) {
     if (failed) {
         AlertDialog(
             onDismissRequest = { vm.planUpdateFailed.value = false },
-            title = { Text("Workout saved") },
-            text = { Text("The plan could not be updated. Check whether it was edited or removed.") },
+            title = { Text(stringResource(R.string.strength_workout_saved)) },
+            text = { Text(stringResource(R.string.strength_update_failed)) },
             confirmButton = {
                 Button(onClick = { vm.planUpdateFailed.value = false }) { Text("OK") }
             },
@@ -27,18 +29,30 @@ internal fun PlanUpdateDialog(vm: AppViewModel) {
     } else offer?.let { change ->
         AlertDialog(
             onDismissRequest = { vm.resolvePlanOffer(false) },
-            title = { Text("Workout saved") },
+            title = { Text(stringResource(R.string.strength_workout_saved)) },
             text = {
+                val lines = change.summary.map { line ->
+                    if (line.order) {
+                        stringResource(R.string.strength_change_order, line.label)
+                    } else {
+                        val counts = listOfNotNull(
+                            line.sets?.let { stringResource(R.string.strength_change_sets, it) },
+                            line.warmups?.let { stringResource(R.string.strength_change_warmups, it) },
+                        )
+                        if (counts.isEmpty()) line.label else line.label + " · " + counts.joinToString(", ")
+                    }
+                }
+                val summary = (listOf(change.name) + lines).joinToString("\n")
                 Text(
-                    "${change.name}\n" + change.summary.joinToString("\n"),
+                    summary,
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = {
-                Button(onClick = { vm.resolvePlanOffer(false) }) { Text("Keep plan") }
+                Button(onClick = { vm.resolvePlanOffer(false) }) { Text(stringResource(R.string.strength_keep_plan)) }
             },
             dismissButton = {
-                TextButton(onClick = { vm.resolvePlanOffer(true) }) { Text("Update plan") }
+                TextButton(onClick = { vm.resolvePlanOffer(true) }) { Text(stringResource(R.string.strength_update_plan)) }
             },
         )
     }

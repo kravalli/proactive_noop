@@ -43,7 +43,7 @@ class PlanChangeTest {
         val edited = draft.copy(added = mapOf("d" to row),
             strength = StrengthState(listOf(second, addedSubstitute, first), 1.0))
         assertEquals(listOf(row, row, press), edited.planChange()?.after)
-        assertTrue(edited.planChange()!!.summary.any { it.startsWith("+ 2.") })
+        assertTrue(edited.planChange()!!.summary.any { it.label.startsWith("+ 2.") })
         assertNull(draft.copy(planId = null, strength = StrengthState(listOf(first), 1.0)).planChange())
         assertNull(draft.copy(original = emptyMap(), strength = StrengthState(listOf(first), 1.0)).planChange())
     }

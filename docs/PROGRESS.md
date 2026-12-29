@@ -84,6 +84,19 @@ linked. The final records do not retain individual pause boundaries or the
 exact live sample stream. Sustained signal loss, TalkBack and independent
 review of the integrated diff remain open before merge.
 
+### 007 Combined workout localization review
+
+PR #26 localizes the picker, removal warning, plan summary and HR chart.
+All 46 strength resources have matching placeholders in nine Android locales.
+The independent Codex reviewer checked the combined diff at 3fdb418b against
+4fad0d0c and the localization follow-up against 3fdb418b. No blocking logic
+findings remained. The localization findings were corrected.
+
+The local i18n audit against origin/main, source hygiene and protocol checks
+passed. Full and Demo debug APKs built. The Full JVM suite reported 6,844
+passed, six skipped and zero failures. All four API 34 workout tests passed.
+Sustained signal loss and TalkBack remain open.
+
 ## 004 Android Today hierarchy (2026-12-27)
 
 Implemented on `codex/004-today-hierarchy` against `1b9a0553`. The default order leads with Charge, Rest and Effort, then eligible guidance, the session entry, overnight context and Recovery Vitals. The existing saved-order decoder and visibility keys remain in use. The header uses the profile avatar for Settings and an overflow icon for More. The status row expands to show sync details and customization.

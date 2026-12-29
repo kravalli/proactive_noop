@@ -2933,4 +2933,12 @@
     <string name="key_metric_outside">Poza zakresem</string>
     <string name="key_metric_no_range">Brak zakresu</string>
     <string name="key_metric_learning">Nauka</string>
+    <string name="strength_hr_chart">Tętno podczas treningu</string>
+    <string name="strength_hr_live">Na żywo · %1$s</string>
+    <string name="strength_hr_paused">Pauza · Pomiary na żywo są pomijane na wykresie.</string>
+    <string name="strength_hr_empty">Brak zarejestrowanych pomiarów tętna dla tego treningu.</string>
+    <string name="strength_hr_range">Zarejestrowane · %1$d–%2$d ud./min</string>
+    <string name="strength_hr_gaps">Kolory oznaczają strefy tętna. Niezacieniowane przerwy oznaczają brak pomiarów.</string>
+    <string name="strength_hr_shading">Zacieniowane obszary oznaczają pauzy.</string>
+    <string name="strength_hr_close">Zamknij</string>
 </resources>

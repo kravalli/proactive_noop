@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.noop.R
 import com.noop.data.LiftPlanStore
 import com.noop.data.LocalSuggestion
 import kotlinx.coroutines.launch
@@ -92,15 +94,15 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
         text = {
             Column {
                 OutlinedTextField(query, { query = it }, label = { Text("Search exercises") }, singleLine = true)
-                if (catalog?.isEmpty() == true) Text("Catalog unavailable. Deletion is disabled.")
-                if (error) Text("Could not update exercises. Reopen the picker to retry.")
+                if (catalog?.isEmpty() == true) Text(stringResource(R.string.strength_catalog_unavailable))
+                if (error) Text(stringResource(R.string.strength_picker_failed))
                 if (entries.any { it.hidden }) {
                     TextButton(onClick = {
                         showHidden = !showHidden
                         muscle = ""
                         equipment = ""
                         query = ""
-                    }) { Text(if (showHidden) "Back to exercises" else "Hidden exercises") }
+                    }) { Text(if (showHidden) stringResource(R.string.strength_back_exercises) else stringResource(R.string.strength_hidden_exercises)) }
                 }
                 if (!showHidden) Row {
                     ExerciseFilter("Muscle", muscle, choices.flatMap { it.muscles }) { muscle = it }
@@ -114,19 +116,19 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
                         Row {
                             val local = item.local
                             val source = when {
-                                local == null -> "Catalog"
-                                local.ambiguous -> "Shared name"
-                                local.rowId != null -> "Local"
-                                local.imported > 0 -> "Imported history"
-                                else -> "History"
+                                local == null -> stringResource(R.string.strength_catalog)
+                                local.ambiguous -> stringResource(R.string.strength_shared_name)
+                                local.rowId != null -> stringResource(R.string.strength_local)
+                                local.imported > 0 -> stringResource(R.string.strength_imported_history)
+                                else -> stringResource(R.string.strength_history)
                             }
                             TextButton(onClick = { if (showHidden) review = local else select(item) },
                                 modifier = Modifier.weight(1f)) {
-                                Text("${item.name} · $source")
+                                Text(stringResource(R.string.strength_picker_source, item.name, source))
                             }
                             if (local != null) {
                                 TextButton(onClick = { review = local }) {
-                                    Text(if (showHidden) "Restore" else "Manage")
+                                    Text(if (showHidden) stringResource(R.string.strength_restore) else stringResource(R.string.strength_manage))
                                 }
                             }
                             if (item.id != null) {
@@ -158,20 +160,20 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
             title = { Text(entry.name) },
             text = {
                 LazyColumn {
-                    item { Text("${entry.sets} sets (${entry.imported} imported) · Template references: ${entry.templates}") }
-                    if (entry.draft) item { Text("Active draft") }
-                    if (entry.cue) item { Text("Saved cue") }
-                    if (entry.aliases) item { Text("Linked names") }
-                    if (entry.ambiguous) item { Text("Shared name or saved exercise details") }
-                    item { Text("Hiding removes this suggestion from the picker. Saved workouts and templates keep it.") }
+                    item { Text(stringResource(R.string.strength_picker_refs, entry.sets, entry.imported, entry.templates)) }
+                    if (entry.draft) item { Text(stringResource(R.string.strength_active_draft)) }
+                    if (entry.cue) item { Text(stringResource(R.string.strength_saved_cue)) }
+                    if (entry.aliases) item { Text(stringResource(R.string.strength_linked_names)) }
+                    if (entry.ambiguous) item { Text(stringResource(R.string.strength_shared_details)) }
+                    item { Text(stringResource(R.string.strength_hide_help)) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { change(!entry.hidden) }) { Text(if (entry.hidden) "Restore" else "Hide") }
+                TextButton(onClick = { change(!entry.hidden) }) { Text(if (entry.hidden) stringResource(R.string.strength_restore) else stringResource(R.string.strength_hide)) }
             },
             dismissButton = {
                 TextButton(onClick = { review = null }) { Text("Cancel") }
-                if (entry.canDelete && !entry.hidden && names.isNotEmpty()) TextButton(onClick = { change(null) }) { Text("Delete local entry") }
+                if (entry.canDelete && !entry.hidden && names.isNotEmpty()) TextButton(onClick = { change(null) }) { Text(stringResource(R.string.strength_delete_local)) }
             },
         )
     }

@@ -122,7 +122,7 @@ internal fun StrengthHrSheet(
                     for (pause in pauses) {
                         val from = elapsedClock((pause.first - session.first) / 1000)
                         val to = elapsedClock((pause.last - session.first) / 1000)
-                        Text("$from – $to", color = Palette.textSecondary)
+                        Text(stringResource(R.string.strength_pause_range, from, to), color = Palette.textSecondary)
                     }
                 }
             }

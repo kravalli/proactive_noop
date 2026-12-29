@@ -2915,4 +2915,12 @@
     <string name="key_metric_outside">Fuera de rango</string>
     <string name="key_metric_no_range">Sin rango</string>
     <string name="key_metric_learning">Aprendiendo</string>
+    <string name="strength_hr_chart">Frecuencia cardíaca del entrenamiento</string>
+    <string name="strength_hr_live">En directo · %1$s</string>
+    <string name="strength_hr_paused">En pausa · Las lecturas en directo se excluyen del gráfico.</string>
+    <string name="strength_hr_empty">Aún no se ha registrado la frecuencia cardíaca de este entrenamiento.</string>
+    <string name="strength_hr_range">Registrada · %1$d–%2$d lpm</string>
+    <string name="strength_hr_gaps">Los colores indican las zonas de frecuencia cardíaca. Los huecos sin sombrear indican datos ausentes.</string>
+    <string name="strength_hr_shading">Las zonas sombreadas indican pausas.</string>
+    <string name="strength_hr_close">Cerrar</string>
 </resources>
