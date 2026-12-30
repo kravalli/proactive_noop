@@ -121,6 +121,14 @@ suite ran 6,853 cases with six unrelated skips and no failures or errors.
 Localization, source hygiene, protocol examples, source references and diff
 checks passed. The final trash-icon build was checked on the emulator.
 
+### SW-17a.1 · Red trash icons
+
+The chooser uses the theme's red for removable alternatives and muted gray
+for disabled actions. Independent review checked both theme tokens. Both
+debug builds and all three API 34 Demo tests passed. The dark-theme capture
+is in android/captures/007-workout-feedback/red-trash.png. The Samsung
+installation matched the local Full debug APK by SHA-256.
+
 ## 007 Combined Android strength workout field build
 
 The local branch codex/007-combined-workout integrates the seven follow-ups on

@@ -125,7 +125,7 @@ internal fun StrengthChooser(
                                 contentDescription = stringResource(
                                     R.string.strength_choice_label, stringResource(R.string.lift_plans_remove), name,
                                 ),
-                                tint = if (removable) Palette.accent else Palette.textSecondary.copy(alpha = 0.4f),
+                                tint = if (removable) Palette.active.keyMetricRed else Palette.textSecondary.copy(alpha = 0.4f),
                             )
                         }
                     }
