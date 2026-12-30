@@ -49,7 +49,6 @@
     <string name="lift_plans_pending">Offene Sätze: %1$d</string>
     <string name="workout_history_date_duration">%1$s · %2$s</string>
     <string name="strength_exercise_note">Notiz</string>
-    <string name="strength_cue">Wiederverwendbarer Hinweis</string>
     <string name="strength_edit_note">Notiz bearbeiten</string>
     <string name="strength_catalog_unavailable">Katalog nicht verfügbar. Löschen ist deaktiviert.</string>
     <string name="strength_picker_failed">Übungen konnten nicht aktualisiert werden. Öffne die Auswahl erneut.</string>
@@ -58,7 +57,6 @@
     <string name="strength_restore">Wiederherstellen</string>
     <string name="strength_manage">Verwalten</string>
     <string name="strength_active_draft">Aktiver Entwurf</string>
-    <string name="strength_saved_cue">Gespeicherter Hinweis</string>
     <string name="strength_linked_names">Verknüpfte Namen</string>
     <string name="strength_shared_details">Gemeinsamer Name oder gespeicherte Übungsdetails</string>
     <string name="strength_hide_help">Der Vorschlag wird in der Auswahl ausgeblendet. Gespeicherte Trainings und Vorlagen behalten ihn.</string>
@@ -79,9 +77,16 @@
     <string name="strength_imported_history">Importierter Verlauf</string>
     <string name="strength_history">Verlauf</string>
     <string name="strength_picker_refs">%1$d Sätze (%2$d importiert) · Vorlagenverweise: %3$d</string>
-    <string name="strength_picker_source">%1$s · %2$s</string>
+    <string name="strength_instructions">Anleitung</string>
+    <string name="strength_choose_exercise">Übung auswählen</string>
+    <string name="strength_original">Original</string>
+    <string name="strength_alternative">Alternative</string>
+    <string name="strength_active">Aktiv</string>
+    <string name="strength_alternatives">Alternativen</string>
+    <string name="strength_add_alternative">Alternative hinzufügen</string>
+    <string name="strength_alternatives_scope">Änderungen gelten nur für dieses Training.</string>
     <string name="strength_position">%1$d/%2$d</string>
-    <string name="strength_cue_value">%1$s · %2$s</string>
+    <string name="strength_choice_label">%1$s · %2$s</string>
     <string name="strength_pause_range">%1$s – %2$s</string>
     <string name="strength_change_order">Reihenfolge: %1$s</string>
     <string name="strength_change_sets">%1$s Sätze</string>

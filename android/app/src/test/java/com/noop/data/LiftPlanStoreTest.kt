@@ -61,6 +61,60 @@ class LiftPlanStoreTest {
     }
 
     @Test
+    fun chooserKeepsOnePositionAndSavesPerformedSetsUnderTheirOwnExercise() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, WhoopDatabase::class.java).build()
+        val prefs = context.getSharedPreferences("chooser-test", 0)
+        try {
+            val store = LiftPlanStore(db, prefs) { 200L }
+            val draft = store.startFreehand()
+            val a = StrengthPage(name = "Press", note = "A", alternatives = listOf("Fly", "Row"),
+                rows = List(3) { StrengthRow(load = "25", reps = "8") })
+            val b = StrengthPage(name = "Fly", catalogId = "fly", note = "B",
+                rows = List(3) { StrengthRow(load = "15") })
+            val c = StrengthPage(name = "Row", rows = List(3) { StrengthRow(load = "30") })
+            var state = StrengthState(listOf(a), 1.0)
+            fun switch(choice: StrengthPage) {
+                state = state.copy(pages = listOf(state.pages.single().switchTo(choice)))
+            }
+            switch(b)
+            state = state.edit(b.id, a.rows[1].id) { it.copy(load = "16.25", reps = "9") }
+            switch(c)
+            switch(a)
+            assertEquals(a.rows, state.pages.single().rows)
+            switch(b)
+            assertEquals("16.25", state.pages.single().rows[1].load)
+            state = state.edit(b.id, a.rows.first().id, 1000L) { it.copy(done = true, reps = "10") }
+            switch(c)
+            switch(a)
+            assertEquals(a.rows.drop(1), state.pages.single().rows)
+            assertEquals(3, state.pages.single().allRows.size)
+            assertEquals(a.rows.first().id, state.restOwner)
+            assertEquals(91000L, state.restUntil)
+            store.saveStrength(draft.id, state)
+            state = checkNotNull(store.activeDraft()?.strength)
+            assertEquals("A", state.pages.single().note)
+            state = state.edit(a.id, a.rows[1].id) { it.copy(done = true) }
+            switch(b)
+            assertEquals(2, state.pages.single().rows.size)
+            assertEquals("B", state.pages.single().note)
+            state = state.edit(b.id, a.rows[2].id) { it.copy(done = true, reps = "7") }
+            assertTrue(state.complete)
+            store.saveStrength(draft.id, state)
+            store.finish(draft.id)
+            val sets = store.fullSession(draft.id)
+            assertEquals(listOf("Fly", "Press", "Fly"), sets.map { it.exercise })
+            assertEquals(listOf(1, 1, 2), sets.map { it.setIndex })
+            assertEquals(listOf(10, 8, 7), sets.map { it.reps })
+            assertEquals(listOf("B", "A", "B"), sets.map { it.note })
+            assertEquals(2, store.history("Fly", "fly", 300L).single().sets.size)
+            assertTrue(store.history("Fly", null, 300L).isEmpty())
+        } finally {
+            db.close()
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun planNamesTemplatePositionsAndExerciseTargetsPersist() = runBlocking {
         val name = "lift-plan-persistence-test.db"
         context.deleteDatabase(name)
@@ -218,9 +272,6 @@ class LiftPlanStoreTest {
                     assertTrue(store.history("Press", "catalog-press", start + 180).isEmpty())
                     store.linkName("Press", "catalog-press", "Press")
                     assertEquals(saved.id, store.history("Press", "catalog-press", start + 180).single().session.id)
-                    store.pinCue("Press", "catalog-press", "Brace")
-                    assertEquals("Brace", store.cue("Press", "catalog-press"))
-                    assertEquals("", store.cue("Press", null))
                     assertNull(store.activeDraft())
                     val history = db.whoopDao().workouts(workout.deviceId, 0, Long.MAX_VALUE, 10)
                     val now = java.time.Instant.ofEpochSecond(start + 180)
@@ -329,7 +380,7 @@ class LiftPlanStoreTest {
                 val plan = store.savePlan(null, "Strength")
                 store.saveTemplate(plan, null, "A", listOf(row.copy(exercise = "Imported")))
                 val stale = entries.getValue("Unused")
-                store.pinCue("Unused", null, "Keep")
+                prefs.edit().putString("cue:local:Unused", "Keep").commit()
                 assertTrue(!store.changeSuggestion(stale, catalog, null))
                 db.close()
             }
@@ -337,7 +388,7 @@ class LiftPlanStoreTest {
                 val store = LiftPlanStore(db, prefs)
                 val entries = store.suggestions(catalog).associateBy { it.name }
                 assertEquals(setOf("Press", "Unused", "Imported"), entries.keys)
-                assertTrue(entries.getValue("Unused").cue)
+                assertTrue(entries.getValue("Unused").hasLegacyCue)
                 val hidden = entries.getValue("Imported")
                 assertTrue(hidden.hidden)
                 assertEquals(1, hidden.templates)

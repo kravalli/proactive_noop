@@ -1,6 +1,19 @@
 package com.noop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.border
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -28,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,6 +60,29 @@ import com.noop.data.StrengthPage
 import com.noop.data.StrengthRow
 import com.noop.data.StrengthState
 import kotlinx.coroutines.launch
+
+@Composable
+private fun ExerciseChip(page: StrengthPage, selected: Boolean, modifier: Modifier) {
+    Row(
+        modifier.heightIn(min = Metrics.minTouchTarget)
+            .background(
+                if (selected) Palette.accentMuted else Palette.surfaceRaised,
+                RoundedCornerShape(Metrics.actionRadius),
+            )
+            .padding(horizontal = Metrics.space12, vertical = Metrics.space8),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.space6),
+    ) {
+        Text(
+            page.name,
+            color = if (selected) Palette.textPrimary else Palette.textSecondary,
+            style = NoopType.body,
+        )
+        if (page.complete) {
+            Icon(Icons.Default.Check, null, Modifier.size(Metrics.iconSmall), tint = Palette.accent)
+        }
+    }
+}
 
 @Composable
 private fun InlineStrengthNote(label: Int, value: String, edit: () -> Unit) {
@@ -77,6 +114,33 @@ internal class RestExpiry {
         return crossed
     }
 }
+
+private fun Modifier.restGlow(color: androidx.compose.ui.graphics.Color) = drawWithCache {
+    val depth = (Metrics.space24 * 2).toPx().coerceAtMost(size.minDimension / 4)
+    val radius = depth * 1.5f
+    val bands = 32
+    val paths = List(bands) { index ->
+        val inset = depth * index / bands
+        val next = depth * (index + 1) / bands
+        fun outline(distance: Float) = RoundRect(
+            Rect(distance, distance, size.width - distance, size.height - distance),
+            CornerRadius(radius - distance),
+        )
+        Path().apply {
+            fillType = PathFillType.EvenOdd
+            // The outermost band fills the rectangular tips. Only the inner fade curves.
+            if (index == 0) addRect(Rect(Offset.Zero, size)) else addRoundRect(outline(inset))
+            addRoundRect(outline(next))
+        }
+    }
+    onDrawWithContent {
+        drawContent()
+        paths.forEachIndexed { index, path ->
+            val weight = 1f - index.toFloat() / bands
+            drawPath(path, color.copy(alpha = 0.4f * weight * weight))
+        }
+    }
+}.testTag("rest-expiry")
 
 @Composable
 private fun rememberRestFlash(now: Long, deadline: Long): Boolean {
@@ -135,6 +199,8 @@ internal fun StrengthLive(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    var fieldBounds by remember { mutableStateOf<Rect?>(null) }
+    var screenOrigin by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = state.selected) { state.pages.size }
     val exerciseRail = rememberLazyListState()
@@ -146,25 +212,30 @@ internal fun StrengthLive(
     var removingPage by remember { mutableStateOf<StrengthPage?>(null) }
     var restSettings by remember { mutableStateOf<StrengthPage?>(null) }
     var timerMenu by remember { mutableStateOf(false) }
-    var cuePage by remember { mutableStateOf<StrengthPage?>(null) }
     var instructions by remember { mutableStateOf<StrengthPage?>(null) }
-    var cueRevision by remember { mutableIntStateOf(0) }
     var history by remember { mutableStateOf<StrengthPage?>(null) }
     var note by remember { mutableStateOf<StrengthPage?>(null) }
     var substitute by remember { mutableStateOf<StrengthPage?>(null) }
+    var chooseAlternative by remember { mutableStateOf(false) }
+    var resolveAlternative by remember { mutableStateOf<String?>(null) }
     var remove by remember { mutableStateOf<StrengthRow?>(null) }
     var menu by remember { mutableStateOf<StrengthRow?>(null) }
-    val rows = state.pages.flatMap { it.rows }
+    val rows = state.pages.flatMap { it.allRows }
     val done = rows.count { it.done }
     val unit = if (state.factor == 1.0) "kg" else "lb"
-    val remaining = state.restSeconds(now)
-    val flash = rememberRestFlash(now, state.restUntil)
+    val paused = workout.pausedAtMs != null
+    val remaining = state.restSeconds(workout.pausedAtMs ?: now)
+    val flash = rememberRestFlash(now, if (paused) 0L else state.restUntil) && !paused
     val countdownGreen = Palette.restGreen
     val fresh = bpm != null
     val order = state.pages.map { it.id }
     var dragging by remember(order) { mutableStateOf<String?>(null) }
     var dragX by remember(order) { mutableFloatStateOf(0f) }
     var dragMoved by remember(order) { mutableStateOf(false) }
+    var grabOffset by remember(order) { mutableFloatStateOf(0f) }
+    var chipWidth by remember(order) { mutableIntStateOf(0) }
+    val spacing = with(LocalDensity.current) { Metrics.space8.toPx() }
+    val reducedMotion = rememberQuietMotion()
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val edge = with(LocalDensity.current) { Metrics.minTouchTarget.toPx() }
     val dropIndex by remember(order) {
@@ -247,19 +318,23 @@ internal fun StrengthLive(
 
     Column(
         Modifier.fillMaxSize().background(Palette.surfaceBase)
-            .then(if (flash) Modifier.border(Metrics.space4, countdownGreen).testTag("rest-expiry") else Modifier)
+            .onGloballyPositioned { screenOrigin = it.positionInRoot() }
+            .pointerInput(focusManager, keyboard) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (fieldBounds?.contains(screenOrigin + down.position) == false) {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                    }
+                }
+            }
+            .then(if (flash) Modifier.restGlow(countdownGreen) else Modifier)
             .navigationBarsPadding().imePadding()
             .padding(Metrics.space16),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(elapsed, style = NoopType.title1, color = Palette.textPrimary)
-                if (workout.pausedAtMs != null) {
-                    Text(uiString(R.string.workout_action_paused), color = Palette.statusWarning)
-                    TextButton(onClick = { vm.resumeStrength(id) }) {
-                        Text(uiString(R.string.workout_action_resume))
-                    }
-                }
             }
             if (state.pages.isNotEmpty()) {
                 TextButton(onClick = { list = true }, modifier = Modifier.heightIn(min = Metrics.minTouchTarget)) {
@@ -293,73 +368,85 @@ internal fun StrengthLive(
                     exerciseRail.scrollToItem(index)
                 }
             }
-            LazyRow(
-                state = exerciseRail,
-                modifier = Modifier.fillMaxWidth().selectableGroup().pointerInput(order, layoutDirection) {
-                    fun railX(x: Float) = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
-                        size.width - x
-                    } else x
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                        dragMoved = false
-                        val startX = railX(held.position.x)
-                        dragX = startX
-                        dragging = exerciseRail.layoutInfo.visibleItemsInfo.firstOrNull {
-                            dragX >= it.offset && dragX < it.offset + it.size
-                        }?.key as? String ?: return@awaitEachGesture
-                        try {
-                            // Claim movement before LazyRow scrolls, only after the long press.
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.singleOrNull() ?: break
-                                if (change.id != held.id || change.isConsumed) break
-                                change.consume()
-                                if (!change.pressed) {
-                                    val target = dropIndex
-                                    if (dragMoved && event.type == PointerEventType.Release && target != null) {
-                                        dragging?.let { moveExercise(it, target) }
+            Box(Modifier.fillMaxWidth()) {
+                LazyRow(
+                    state = exerciseRail,
+                    modifier = Modifier.fillMaxWidth().selectableGroup().pointerInput(order, layoutDirection) {
+                        fun railX(x: Float) = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                            size.width - x
+                        } else x
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            dragMoved = false
+                            val startX = railX(held.position.x)
+                            dragX = startX
+                            val chip = exerciseRail.layoutInfo.visibleItemsInfo.firstOrNull {
+                                dragX >= it.offset && dragX < it.offset + it.size
+                            } ?: return@awaitEachGesture
+                            grabOffset = dragX - chip.offset
+                            chipWidth = chip.size
+                            dragging = chip.key as? String ?: return@awaitEachGesture
+                            try {
+                                // Claim movement before LazyRow scrolls, only after the long press.
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.singleOrNull() ?: break
+                                    if (change.id != held.id || change.isConsumed) break
+                                    change.consume()
+                                    if (!change.pressed) {
+                                        val target = dropIndex
+                                        if (dragMoved && event.type == PointerEventType.Release && target != null) {
+                                            dragging?.let { moveExercise(it, target) }
+                                        }
+                                        break
                                     }
-                                    break
+                                    val x = railX(change.position.x)
+                                    if (kotlin.math.abs(x - startX) > viewConfiguration.touchSlop) dragMoved = true
+                                    dragX = x
                                 }
-                                val x = railX(change.position.x)
-                                if (kotlin.math.abs(x - startX) > viewConfiguration.touchSlop) dragMoved = true
-                                dragX = x
+                            } finally {
+                                dragging = null
                             }
-                        } finally {
-                            dragging = null
                         }
-                    }
-                },
-                horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
-            ) {
-                itemsIndexed(state.pages, key = { _, page -> page.id }) { index, page ->
-                    val selected = index == pager.currentPage
-                    Row(
-                        Modifier.selectable(selected = selected, role = Role.Tab) {
-                            scope.launch { pager.animateScrollToPage(index) }
-                        }.heightIn(min = Metrics.minTouchTarget)
-                            .then(if (dragging != null && dropIndex == index) {
-                                Modifier.border(Metrics.space2, Palette.accent, RoundedCornerShape(Metrics.actionRadius))
-                            } else Modifier)
-                            .semantics { stateDescription = if (page.complete) "Completed" else "Pending" }
-                            .background(
-                                if (selected) Palette.accentMuted else Palette.surfaceRaised,
-                                RoundedCornerShape(Metrics.actionRadius),
-                            )
-                            .padding(horizontal = Metrics.space12, vertical = Metrics.space8),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Metrics.space6),
-                    ) {
-                        Text(
-                            page.name,
-                            color = if (selected) Palette.textPrimary else Palette.textSecondary,
-                            style = NoopType.body,
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
+                ) {
+                    itemsIndexed(state.pages, key = { _, page -> page.id }) { index, page ->
+                        val selected = index == pager.currentPage
+                        val held = dragging == page.id
+                        val origin = order.indexOf(dragging)
+                        val destination = dropIndex ?: origin
+                        val displacement = when {
+                            !dragMoved || origin < 0 -> 0f
+                            index > origin && index <= destination -> -chipWidth - spacing
+                            index < origin && index >= destination -> chipWidth + spacing
+                            else -> 0f
+                        }
+                        val slide by animateFloatAsState(displacement)
+                        val direction = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
+                        ExerciseChip(
+                            page, selected, Modifier.graphicsLayer {
+                                translationX = direction * (if (reducedMotion) displacement else slide)
+                            }.alpha(if (held) 0f else 1f)
+                                .selectable(selected = selected, role = Role.Tab) {
+                                    scope.launch { pager.animateScrollToPage(index) }
+                                }
+                                .semantics { stateDescription = if (page.complete) "Completed" else "Pending" },
                         )
-                        if (page.complete) {
-                            Icon(Icons.Default.Check, null, Modifier.size(Metrics.iconSmall), tint = Palette.accent)
-                        }
                     }
+                }
+                state.pages.firstOrNull { it.id == dragging }?.let { page ->
+                    val width = with(LocalDensity.current) { chipWidth.toDp() }
+                    ExerciseChip(
+                        page, true, Modifier.clearAndSetSemantics { }
+                            .width(width)
+                            .graphicsLayer {
+                                val x = dragX - grabOffset
+                                translationX = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -x else x
+                            }
+                            .border(Metrics.space2, Palette.accent, RoundedCornerShape(Metrics.actionRadius)),
+                    )
                 }
             }
             HorizontalPager(
@@ -374,26 +461,28 @@ internal fun StrengthLive(
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(page.name, Modifier.weight(1f), style = NoopType.title1, color = Palette.textPrimary)
+                            IconButton(
+                                onClick = { substitute = page },
+                                modifier = Modifier.size(Metrics.minTouchTarget),
+                            ) {
+                                Icon(
+                                    Icons.Default.SwapHoriz,
+                                    contentDescription = stringResource(R.string.strength_alternatives),
+                                    tint = Palette.accent,
+                                    modifier = Modifier.size(Metrics.space24),
+                                )
+                            }
                             WorkoutOptions(page)
                         }
-                        if (page.planned.isNotBlank()) Text("Planned · ${page.planned}", color = Palette.textSecondary)
                         if (page.previous.isNotBlank()) Text(page.previous, color = Palette.textSecondary)
                         FlowRow {
                             TextButton(onClick = { history = page }) { Text("History") }
-                            TextButton(onClick = { cuePage = page }) { Text("Cue") }
                             if (page.catalogId != null) {
                                 TextButton(onClick = { instructions = page }) { Text("Instructions") }
                             }
                             if (page.note.isBlank()) TextButton(onClick = { note = page }) {
                                 Text(stringResource(R.string.strength_exercise_note))
                             }
-                            if (page.alternatives.isNotEmpty()) {
-                                TextButton(onClick = { substitute = page }) { Text("Alternatives") }
-                            }
-                        }
-                        val cue = remember(page.id, cueRevision) { vm.strengthStore.cue(page.name, page.catalogId) }
-                        if (cue.isNotBlank()) {
-                            Text(stringResource(R.string.strength_cue_value, stringResource(R.string.strength_cue), cue), color = Palette.textSecondary)
                         }
                         if (page.note.isNotBlank()) {
                             InlineStrengthNote(R.string.strength_exercise_note, page.note) { note = page }
@@ -415,14 +504,16 @@ internal fun StrengthLive(
                                 edit { it.copy(reps = value, done = it.done && it.copy(reps = value).actual(index, state.factor) != null) }
                             },
                             onOptions = { menu = row },
+                            onFieldFocus = { fieldBounds = it },
                             onToggle = {
                                 if (!row.done && row.actual(index, state.factor) == null) {
                                     invalid = true
                                 } else {
-                                    val updated = state.edit(page.id, row.id) { it.copy(done = !it.done) }
+                                    if (!row.done) vm.resumeStrength(id)
+                                    val latest = vm.strengthState.value ?: state
+                                    val updated = latest.edit(page.id, row.id) { it.copy(done = !it.done) }
                                     vm.updateStrength(updated)
                                     if (!row.done) {
-                                        vm.resumeStrength(id)
                                         invalid = false
                                         focusManager.clearFocus(force = true)
                                         keyboard?.hide()
@@ -464,7 +555,19 @@ internal fun StrengthLive(
                 Text(page.restSummary(), textAlign = TextAlign.Center)
             }
         }
-        if (remaining != null) {
+        if (paused) {
+            Column(
+                Modifier.align(Alignment.CenterHorizontally)
+                    .background(Palette.surfaceRaised, RoundedCornerShape(Metrics.cardRadius))
+                    .padding(horizontal = Metrics.space24, vertical = Metrics.space8),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(uiString(R.string.workout_action_paused), color = Palette.statusWarning)
+                TextButton(onClick = { vm.resumeStrength(id) }) {
+                    Text(uiString(R.string.workout_action_resume))
+                }
+            }
+        } else if (remaining != null) {
             val overtime = now >= state.restUntil
             val time = if (remaining < 0) "−${elapsedClock(-remaining)}" else elapsedClock(remaining)
             Box(Modifier.align(Alignment.CenterHorizontally)) {
@@ -551,7 +654,7 @@ internal fun StrengthLive(
             onDismissRequest = { removingPage = null },
             title = { Text(stringResource(R.string.strength_remove_title, page.name)) },
             text = {
-                val count = page.rows.count { it.done }
+                val count = page.allRows.count { it.done }
                 Text(when (count) {
                     0 -> stringResource(R.string.strength_remove_empty)
                     1 -> stringResource(R.string.strength_remove_one)
@@ -565,28 +668,6 @@ internal fun StrengthLive(
                 }) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { removingPage = null }) { Text("Cancel") } },
-        )
-    }
-    cuePage?.let { page ->
-        var text by remember { mutableStateOf(vm.strengthStore.cue(page.name, page.catalogId)) }
-        AlertDialog(
-            onDismissRequest = { cuePage = null },
-            title = { Text("Exercise cue") },
-            text = { OutlinedTextField(text, { text = it }) },
-            confirmButton = {
-                TextButton(enabled = text.isNotBlank(), onClick = {
-                    vm.strengthStore.pinCue(page.name, page.catalogId, text)
-                    cueRevision++
-                    cuePage = null
-                }) { Text("Pin") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    vm.strengthStore.pinCue(page.name, page.catalogId, "")
-                    cueRevision++
-                    cuePage = null
-                }) { Text("Unpin") }
-            },
         )
     }
     instructions?.let { page ->
@@ -618,41 +699,55 @@ internal fun StrengthLive(
         )
     }
     substitute?.let { page ->
-        AlertDialog(
-            onDismissRequest = { substitute = null },
-            title = { Text(page.name) },
-            text = {
-                Column {
-                    page.alternatives.forEach { name ->
-                        TextButton(onClick = {
-                            substitute = null
-                            scope.launch {
-                                val pending = page.rows.filterNot { it.done }
-                                if (pending.isEmpty()) return@launch
-                                val replacement = vm.strengthPage(name, null, workout.startMs / 1000, state.factor)
-                                val updated = replacement.copy(
-                                    planned = page.name,
-                                    sourceId = page.sourceId,
-                                    rows = pending.mapIndexed { i, row ->
-                                        row.copy(load = replacement.rows.getOrNull(i)?.load.orEmpty(), reps = "")
-                                    },
-                                )
-                                val index = state.pages.indexOf(page)
-                                val pages = state.pages.toMutableList()
-                                val completed = page.rows.filter { it.done }
-                                if (completed.isEmpty()) pages[index] = updated
-                                else {
-                                    pages[index] = page.copy(rows = completed)
-                                    pages.add(index + 1, updated)
-                                }
-                                vm.updateStrength(state.copy(pages = pages, selected = index + if (completed.isEmpty()) 0 else 1))
-                            }
-                        }) { Text(name) }
-                    }
+        fun editAlternatives(names: List<String>) {
+            val currentState = vm.strengthState.value ?: return
+            val index = currentState.pages.indexOfFirst { it.id == page.id }
+            if (index < 0) return
+            val activePage = currentState.pages[index]
+            val changed = activePage.copy(
+                alternatives = names,
+                inactive = activePage.inactive.filter {
+                    it.name == activePage.originalName || it.name in names || it.rows.any(StrengthRow::done)
+                },
+            )
+            vm.updateStrength(currentState.withPage(index, changed))
+            substitute = changed
+        }
+        fun switchTo(choice: StrengthPage) {
+            val latest = vm.strengthState.value ?: return
+            val index = latest.pages.indexOf(page)
+            if (index < 0) return
+            vm.updateStrength(latest.withPage(index, page.switchTo(choice)))
+            substitute = null
+        }
+        val resolving = resolveAlternative
+        if (resolving != null) {
+            ExercisePicker(vm.strengthStore, { resolveAlternative = null }, exactName = resolving) { choice ->
+                resolveAlternative = null
+                scope.launch {
+                    val prior = vm.strengthStore.history(choice.name, choice.id, workout.startMs / 1000).firstOrNull()
+                    val replacement = vm.strengthPageFromHistory(
+                        choice.name, choice.id, state.factor, prior,
+                        setCount = page.rows.count { !it.done && !it.warmup },
+                    )
+                    if (substitute == page) switchTo(replacement)
                 }
-            },
-            confirmButton = { TextButton(onClick = { substitute = null }) { Text("Cancel") } },
-        )
+            }
+        } else if (chooseAlternative) {
+            ExercisePicker(vm.strengthStore, { chooseAlternative = false }, nameOnly = true) { choice ->
+                editAlternatives(com.noop.data.addAlternative(page.originalName, page.alternatives, choice.name))
+                chooseAlternative = false
+            }
+        } else {
+            StrengthChooser(
+                vm, page, workout.startMs / 1000, state.factor,
+                onClose = { substitute = null },
+                onAdd = { chooseAlternative = true },
+                onRemove = { name -> editAlternatives(page.alternatives - name) },
+                onResolve = { resolveAlternative = it },
+                onSwitch = { switchTo(it) },
+            )
+        }
     }
     menu?.let { row ->
         val index = state.pages.indexOfFirst { row in it.rows }
@@ -689,7 +784,9 @@ internal fun StrengthLive(
                 TextButton(onClick = {
                     val index = state.pages.indexOfFirst { row in it.rows }
                     val page = state.pages[index]
-                    val updated = state.withPage(index, page.copy(rows = page.rows - row))
+                    val updated = state.withPage(index, page.copy(
+                        rows = page.rows - row, performed = page.performed - row.id,
+                    ))
                     vm.updateStrength(if (state.restOwner == row.id) updated.copy(restUntil = 0, restOwner = "") else updated)
                     remove = null
                 }) { Text("Remove") }

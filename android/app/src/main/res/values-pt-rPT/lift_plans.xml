@@ -55,7 +55,6 @@
     <string name="strength_restore">Restaurar</string>
     <string name="strength_manage">Gerir</string>
     <string name="strength_active_draft">Rascunho ativo</string>
-    <string name="strength_saved_cue">Dica guardada</string>
     <string name="strength_linked_names">Nomes associados</string>
     <string name="strength_shared_details">Nome partilhado ou detalhes guardados</string>
     <string name="strength_hide_help">A sugestão fica oculta na lista. Os treinos e modelos guardados mantêm-na.</string>
@@ -76,14 +75,20 @@
     <string name="strength_imported_history">Histórico importado</string>
     <string name="strength_history">Histórico</string>
     <string name="strength_exercise_note">Nota</string>
-    <string name="strength_cue">Dica reutilizável</string>
     <string name="strength_edit_note">Editar nota</string>
     <string name="strength_picker_refs">Séries: %1$d (%2$d importadas) · Referências em modelos: %3$d</string>
     <string name="strength_change_order">Ordem: %1$s</string>
     <string name="strength_change_sets">Séries: %1$s</string>
     <string name="strength_change_warmups">Aquecimento: %1$s</string>
-    <string name="strength_picker_source">%1$s · %2$s</string>
+    <string name="strength_instructions">Instruções</string>
+    <string name="strength_choose_exercise">Escolher exercício</string>
+    <string name="strength_original">Original</string>
+    <string name="strength_alternative">Alternativa</string>
+    <string name="strength_active">Ativo</string>
+    <string name="strength_alternatives">Alternativas</string>
+    <string name="strength_add_alternative">Adicionar alternativa</string>
+    <string name="strength_alternatives_scope">As alterações aplicam-se apenas a este treino.</string>
     <string name="strength_position">%1$d/%2$d</string>
-    <string name="strength_cue_value">%1$s · %2$s</string>
+    <string name="strength_choice_label">%1$s · %2$s</string>
     <string name="strength_pause_range">%1$s – %2$s</string>
 </resources>

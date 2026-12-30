@@ -114,10 +114,56 @@ class StrengthLoggerDemoTest {
             check(vm.strengthState.value?.selected == 6)
             compose.onNodeWithContentDescription("Workout options").performClick()
             compose.onNodeWithText("Add exercise").performClick()
-            compose.waitUntil(15000) { compose.onAllNodesWithText("3/4 Sit-Up · Catalog").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15000) { compose.onAllNodesWithText("3/4 Sit-Up").fetchSemanticsNodes().isNotEmpty() }
+            val longName = "Kneeling Cable Crunch With Alternating Oblique Twists"
+            compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(longName)
+            compose.waitUntil(15000) { compose.onAllNodesWithText(longName).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText(longName) and hasText("Catalog")).assertIsDisplayed()
+            capture("long-picker")
+            compose.onNodeWithContentDescription("Instructions").assertIsDisplayed().performClick()
+            compose.onNodeWithText("Close").assertIsDisplayed().performClick()
+            compose.onNode(hasText(longName) and hasText("Catalog")).assertIsDisplayed()
+            compose.runOnIdle { check(vm.strengthState.value!!.pages.size == 9) }
             compose.onNodeWithText("Cancel").performClick()
+            val chooser = compose.onNodeWithTag("strength-chooser")
+            val choiceRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+            compose.onNodeWithText("Cue").assertDoesNotExist()
+            compose.onNodeWithText("Alternatives").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Alternatives").performClick()
+            chooser.performScrollToNode(hasText("Add alternative"))
+            compose.onNodeWithText("Add alternative").performScrollTo().performClick()
+            compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Cable Test Alternative")
+            compose.onNodeWithText("Use custom name").performClick()
+            val alternative = hasText("Cable Test Alternative") and choiceRole
+            chooser.performScrollToNode(alternative)
+            compose.waitUntil(15000) { compose.onAllNodes(alternative and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(alternative).assertIsDisplayed()
+            capture("chooser")
+            compose.onNode(alternative).performClick()
+            compose.waitUntil(15000) { vm.strengthState.value?.pages?.get(6)?.name == "Cable Test Alternative" }
+            compose.onNodeWithContentDescription("Alternatives").performClick()
+            compose.onNode(hasText("Triceps Pushdown mit Seil am Kabelzug") and choiceRole).performScrollTo().performClick()
+            compose.waitUntil(15000) { vm.strengthState.value?.pages?.get(6)?.name == "Triceps Pushdown mit Seil am Kabelzug" }
+            compose.onNodeWithContentDescription("Alternatives").performClick()
+            compose.runOnIdle {
+                check(vm.strengthState.value!!.pages[6].alternatives == listOf("Cable Test Alternative"))
+            }
+            val trash = hasContentDescription("Remove · Cable Test Alternative") and isEnabled()
+            chooser.performScrollToNode(trash)
+            compose.onNodeWithText("Remove").assertDoesNotExist()
+            compose.onNode(trash).performClick()
+            chooser.performScrollToNode(hasText("Close"))
+            compose.onNodeWithText("Close").performScrollTo().performClick()
+            compose.runOnIdle { check(vm.strengthState.value!!.pages[6].alternatives.isEmpty()) }
             val weight = compose.onNodeWithContentDescription("Set 1 weight")
-            weight.performScrollTo().performClick()
+            weight.performScrollTo().performTouchInput { click() }
+            weight.performTextInput("16.25")
+            compose.runOnIdle { check(vm.strengthState.value!!.pages[6].rows.first().load == "16.25") }
+            compose.onNodeWithText("1:23:45").performTouchInput { click() }
+            weight.assertIsNotFocused()
+            weight.performTouchInput { click() }
+            weight.performTouchInput { click() }
+            check(weight.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange].collapsed)
             weight.performTextReplacement("77,5")
             weight.assertIsFocused()
             capture("weight")
@@ -131,7 +177,7 @@ class StrengthLoggerDemoTest {
             compose.onNodeWithContentDescription("Set 1 reps").assertIsNotFocused()
             compose.onNode(completion and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Completed"))
                 .assertExists()
-            val deadline = vm.strengthState.value!!.restUntil
+            var deadline = vm.strengthState.value!!.restUntil
             compose.runOnIdle { now = deadline - 10_000 }
             capture("complete")
             compose.onNode(completion and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Completed"))
@@ -143,6 +189,12 @@ class StrengthLoggerDemoTest {
             compose.onNodeWithText("HR unavailable").performClick()
             compose.onNodeWithText("Close").performClick()
             compose.runOnIdle { check(vm.strengthState.value!!.restUntil == deadline) }
+            compose.onNodeWithText("Rest").assertDoesNotExist()
+            compose.onNodeWithText("Resume").performClick()
+            compose.runOnIdle {
+                deadline = vm.strengthState.value!!.restUntil
+                now = deadline - 10000
+            }
             val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
             compose.onNode(hasText("Exercise 7") and tab).performClick()
             compose.onNodeWithText("General · 90 s").assertIsDisplayed()
@@ -159,7 +211,6 @@ class StrengthLoggerDemoTest {
             compose.mainClock.autoAdvance = false
             compose.runOnIdle {
                 check(vm.strengthState.value!!.restUntil == deadline)
-                vm.toggleWorkoutPause()
                 now = deadline + 1000
             }
             compose.mainClock.advanceTimeBy(80)
@@ -192,6 +243,7 @@ class StrengthLoggerDemoTest {
             compose.onNodeWithText("Overtime").assertIsDisplayed()
             compose.onNodeWithTag("rest-expiry").assertDoesNotExist()
             capture("quiet")
+            compose.runOnIdle { vm.toggleWorkoutPause() }
             val sets = compose.onNodeWithTag(pageTag)
             sets.performScrollToIndex(15)
             compose.onNode(hasContentDescription("Set 15 weight") and currentPage).assertIsDisplayed()
@@ -329,24 +381,26 @@ class StrengthLoggerDemoTest {
             fun waitFor(label: String) {
                 compose.waitUntil(15000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
             }
-            waitFor("$name · Shared name")
+            val shared = hasText(name) and hasText("Shared name")
+            val catalog = hasText(name) and hasText("Catalog")
+            compose.waitUntil(15000) { compose.onAllNodes(shared).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Manage").performClick()
             compose.onNodeWithText("0 sets (0 imported) · Template references: 1").assertExists()
             compose.onNodeWithText("Delete local entry").assertDoesNotExist()
             capture("picker-review")
             compose.onNodeWithText("Hide").performClick()
             waitFor("Hidden exercises")
-            compose.onNodeWithText("$name · Shared name").assertDoesNotExist()
+            compose.onNode(shared).assertDoesNotExist()
             compose.onNode(hasSetTextAction()).performTextInput(name)
             compose.onNodeWithText("Use custom name").assertDoesNotExist()
-            compose.onNodeWithText("$name · Catalog").assertExists()
+            compose.onNode(catalog).assertExists()
             compose.runOnIdle { alternative = true }
-            compose.onNodeWithText("$name · Catalog").assertDoesNotExist()
+            compose.onNode(catalog).assertDoesNotExist()
             compose.onNodeWithText("Hidden exercises").performClick()
             capture("picker-hidden")
             compose.onNodeWithText("Restore").performClick()
             compose.onAllNodesWithText("Restore").onLast().performClick()
-            waitFor("$name · Shared name")
+            compose.waitUntil(15000) { compose.onAllNodes(shared).fetchSemanticsNodes().isNotEmpty() }
             capture("picker-restored")
         } finally {
             db.close()

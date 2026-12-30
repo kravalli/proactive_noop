@@ -34,17 +34,20 @@ Center the set label vertically in its touch target. Right-align the weight and 
 2. The user's Light, Medium or Heavy category duration.
 3. The user's general rest duration for an unclassified exercise.
 
-Categories are user-assigned. An existing template rest value is the initial override for that exercise in that template. Show the selected exercise’s assigned category and effective duration or Off, identifying an individual override. Tap this summary to open Rest settings. Never infer a category from load or name. Center the countdown in a tinted box at the bottom of the workout. Tap the timer for −15 s and +15 s. Each adjustment shifts only the current deadline. On a foreground crossing of zero, flash the screen border in the countdown green once for 450 ms. Suppress the flash for reduced motion, restoration and resume. Shortening through zero triggers the flash and extending into positive time rearms it. At zero switch to a gray box and count overtime as −0:01, −0:02 and so on. A new completion replaces the previous countdown. Unchecking any set preserves the adjusted deadline, owner and overtime. Rechecking starts a new rest. Removing the owning row or exercise clears rest. An edit or restored screen does not start another timer. Rest runs independently of the workout pause control. Restore from a deadline after backgrounding or restart. Keep the timer visible while changing exercises. Background alerts require a separate delivery decision.
+Categories are user-assigned. An existing template rest value is the initial override for that exercise in that template. Show the selected exercise’s assigned category and effective duration or Off, identifying an individual override. Tap this summary to open Rest settings. Never infer a category from load or name. Center the countdown in a tinted box at the bottom of the workout. Tap the timer for −15 s and +15 s. Each adjustment shifts only the current deadline. On a foreground crossing of zero, flash the screen border with a subtle glow in the countdown green once for 450 ms. Suppress the flash for reduced motion, restoration and resume. Shortening through zero triggers the flash and extending into positive time rearms it. At zero switch to a gray box and count overtime as −0:01, −0:02 and so on. A new completion replaces the previous countdown. Unchecking any set preserves the adjusted deadline, owner and overtime. Rechecking starts a new rest. Removing the owning row or exercise clears rest. An edit or restored screen does not start another timer. Rest and overtime freeze with the workout pause control. Restore the frozen value or running deadline after backgrounding or restart. Keep the timer visible while changing exercises. Background alerts require a separate delivery decision.
 
-**SW-06 · Alternatives.** Attach an ordered list of alternatives to each template exercise. Open the list from the active exercise and select a substitute for this session. Keep the planned exercise visible as context and resolve the substitute's own history, load and rest. Before any completed set, replace the exercise in place. After a completed set, retain the original work and move only the remaining rows to a separate entry for the substitute. Never relabel completed sets.
+**SW-06 · Alternatives.** Keep one workout position for the original exercise
+and its ordered alternatives. Use the exercise chooser (SW-17a)
+to switch in either direction. Resolve history, load and rest by exercise identity.
+Keep completed sets under the exercise performed and in performed order.
 
-**SW-07 · Notes.** Provide one Note action per exercise for this session. Show saved text inline and allow editing by tapping it. Retain existing workout notes in history. Keep reusable cues separate. Let users pin or unpin a cue explicitly. Show the previous session note beside the previous performance. Preserve historical notes when the reusable cue changes. Reuse existing session, set and imported exercise note fields where their meaning matches.
+**SW-07 · Notes.** Provide one Note action per exercise for this session. Show saved text inline and allow editing by tapping it. Retain existing workout notes in history. The logger has no reusable cue controls. Show the previous session note beside the previous performance. Preserve historical notes. Reuse existing session, set and imported exercise note fields where their meaning matches.
 
 **SW-08 · History.** From an exercise, open its dated sessions with source, completed sets, weights, reps, warm-ups and notes. From Workout, open the complete session in performed order, including substitutions and notes. Support imported and native sessions, with a direct route between exercise history and the full workout. Return to the same draft and exercise after inspection. Use existing metric explanations for displayed statistics.
 
 **SW-09 · Heart rate.** Place a compact HR readout in the upper-right header beside elapsed time. Show bpm, a numbered zone and its existing zone color, or “Zone 0” for a fresh reading below the first threshold. Use the current live source and profile zone model. When the signal is stale or unavailable, show its state and clear the current zone. Keep logging usable without a strap. At larger text sizes let the header wrap. Use Palette, Metrics, existing typography and 48 dp targets. Keep the timer and the active set accessible above the keyboard.
 
-**SW-09a · Paused strength session.** Show Paused and Resume beside the frozen clock. Keep the set editor and rest countdown available. The HR badge uses the last live packet and expires after ten seconds without a reading. Paused time and paused samples remain excluded from the recorded workout. A valid completion of a pending set resumes the same workout once, including the final set. Editing, invalid input, undo and restoration leave the pause intact.
+**SW-09a · Paused strength session.** Show Paused and Resume in the bottom timer area. Keep the set editor available and freeze both clocks. The HR badge uses the last live packet and expires after ten seconds without a reading. Paused time and paused samples remain excluded from the recorded workout. A valid completion of a pending set resumes the same workout once, including the final set. Editing, invalid input, undo and restoration leave the pause intact.
 
 **SW-10 · Finish and recover.** Open the finish confirmation from the three-dot menu or automatically on checking the last pending set across all exercises. A successful check clears focus and dismisses the keyboard. Invalid input stays editable. Cancel keeps all checked sets and the running workout. Restoring a completed draft does not reopen the prompt. Preview completed sets and pending rows before finishing. Save completed work once. If no sets were completed, offer the existing live-only finish path when eligible, or discard. Keep the draft recoverable on failure. Confirm discard and clear the associated timer. Resume after navigation, rotation or process death with the same exercise, pending edits, completed sets and rest state.
 
@@ -69,7 +72,7 @@ checks refine SW-02, SW-03, SW-07 and SW-08 for the live screen.
 | SW-02a | With nine exercises, open the list from the centered 7/9 between elapsed time and HR. Check the full title and trailing menu with a long German name. After merging pause, place Paused and Resume in a wrapping row below the header. Check both states with a long timer, unavailable HR, 200% font and the keyboard open. |
 | SW-03a | Focus weight and reps in turn in light and dark themes. Only the active field has a tinted fill and visible cursor. Verify 48 dp targets, right alignment, spacing around ×, the minimal check and keyboard dismissal. Scroll through 15 sets. |
 | SW-03b | Check blank, partial and precise inputs with both decimal separators, including edits in the middle. Verify identical kg and lb conversion in JVM tests. Compare prefilled, restored, plan and history weights against the US decimal point convention. Preserve existing precision and conversion rules. |
-| SW-07a | Check one Note action per exercise. Tap the inline note, edit or clear it, and verify that the other exercises and existing workout notes are preserved. Reopen the draft and check reusable cues separately. |
+| SW-07a | Check one Note action per exercise. Tap the inline note, edit or clear it, and verify that the other exercises and existing workout notes are preserved. Reopen the draft and verify the single Note action. |
 
 ## Acceptance checks
 
@@ -82,7 +85,7 @@ checks refine SW-02, SW-03, SW-07 and SW-08 for the live screen.
 | SW-05a | Android 007 live logger ([FR-004](../docs/REQUIREMENTS.md)). Test undo, recheck, unrelated rows, Off, removal and draft round-trip with a controlled clock. Check navigation and workout pause in Demo. |
 | SW-05b | Verify General, Light, Medium, Heavy, override and Off labels against the duration resolver. Open Rest settings from the summary in Demo. |
 | SW-05c | Test expiry, both adjustments, reduced motion and resume with controlled ticks. Check the green border and gray overtime in Demo. |
-| SW-06, SW-07 | Substitute before and after a completed set. Verify separate histories, independent loads, and pinned versus session-only notes after restart. |
+| SW-06, SW-07 | Substitute before and after a completed set. Verify separate histories, independent loads, and session-only notes after restart. |
 | SW-08, SW-10 | Check the last pending set out of order across two exercises. Verify keyboard dismissal, a single prompt, cancellation, and manual Finish. Verify history after plan deletion, interrupted save, repeated finish and discard. Confirm exactly one visible workout and the approved goal-counting behavior. Exercise the no-HR and short-session paths. |
 | SW-09 | Check zone transitions and signal loss on a paired WHOOP. Inspect both themes, large text, TalkBack, keyboard and focus in Demo. |
 | SW-11 | In airplane mode, search and filter the bundled catalog, open instructions and select an exercise from each entry point. Check custom entries, imported history, distinct same-name exercises, and recovery from an unreadable catalog. Verify the pinned source and license, absence of media and remote requests, and record the actual APK size delta for both debug flavors. |
@@ -111,7 +114,7 @@ The Android feature checkout uses Room 45 and 46 with matching GRDB migrations 5
 | SW-04 | Previous-load lookup uses exact names and catalog IDs. Explicit links passed the store test. Imported unit conversion and changes of display units need verification. |
 | SW-05 | The draft stores a rest deadline and originating row. The revised timer retains the deadline through expiry. Verify gray overtime, the adjustment menu and settings across restart. |
 | SW-06 | Substitution retains completed work and moves pending rows. Verify identity and independent defaults. |
-| SW-07 | Workout and exercise notes are saved. Pinned cues and explicit history links passed the store test. |
+| SW-07 | Workout and exercise notes are saved. Explicit history links passed the store test. |
 | SW-08 | Exercise history opens full sessions. Verify linked history navigation and imported notes. |
 | SW-09 | The live header uses the current BPM and profile zone. Verify signal freshness and layout on a paired device. |
 | SW-10 | The JVM tests reopen the database and draft preferences, recover a warm-up, pending load and rest deadline, and finish twice. One linked workout counts once. The lift-only test saves sets without a workout row. Verify app process death and backup restoration. |
@@ -132,3 +135,71 @@ FR-004, SW-02, SW-03 and SW-06 depend on the live logger and its saved draft.
 - SW-02-EX1. Drag a name after a long press or use Move up/down. Verify taps, pager swipes, rail scrolling and drag cancellation in Demo.
 - SW-02-EX2. Move duplicate names repeatedly. Verify selection, checks, notes, substitutions, set IDs, targets and timer through draft and history reopen in LiftPlanStoreTest.
 - SW-03-EX1. Remove from Workout options or Exercises. Verify cancellation, completed-work warning, timer ownership and last-page recovery in Demo and JVM tests. Select the next page or the preceding page at the end. Leave the template intact.
+
+## Android strength workout follow-up
+
+These checks refine [FR-004a](../docs/REQUIREMENTS.md) and supersede the
+earlier independent rest clock. Use the existing NOOP design and preserve
+the current workout, its history and the explicit plan-update choice.
+
+- **SW-12 · Drag feedback.** After a long press, the exercise chip follows the
+  finger and adjacent chips slide into the available space. Commit the order
+  once on release. Cancellation restores the starting order. Preserve the active
+  exercise, completed sets, timer ownership, edge scrolling, ordinary swipes and
+  accessible move controls. Respect reduced motion.
+- **SW-13 · Replace a prefilled weight.** On first tap into a prefilled load,
+  select the entire value. Typing replaces it in one step. A second tap allows
+  caret placement. Check 16.25 kg, comma input, pounds, empty input and recomposition.
+- **SW-14 · Completion feedback.** Confine the visual press highlight to the
+  completion circle, including the checked state. Keep the existing minimum
+  48 dp touch target and accessible completion state.
+- **SW-15 · Dismiss focus.** Tapping outside the active field clears focus and
+  dismisses the keyboard. Keep the entered value and allow the same tap to
+  activate its intended control. Check a blank area, another field, a checkmark,
+  the timer and the HR sheet.
+- **SW-16 · Pause both clocks.** Freeze remaining rest or overtime when the
+  workout pauses. Replace the numeric rest display with Paused and a resume
+  action in the bottom timer box. Keep the elapsed clock visible and frozen.
+  When no rest is active, provide the same bottom resume control. Resume from
+  the frozen value without a false expiry. Verify manual and set-triggered
+  resume, repeated pauses, adjustments, backgrounding and draft restoration.
+- **SW-17 · Define alternatives.** Expose Add or edit alternatives for every
+  exercise, including an empty list. Reuse the picker and template editor.
+  Support adding and removing alternatives during training, with explicit
+  scope for session edits and future plan changes. Preserve completed sets,
+  substitutions, local and catalog identities and existing history.
+**SW-17a · Exercise chooser**
+
+- **SW-17a.1 · Open.** Use a single mint swap icon beside the three-dot menu.
+  The localized Alternatives action opens a scrollable bottom sheet even
+  when the list is empty, so the first alternative can be added. Label the original
+  A and the alternatives B, C and onward in plan order. Mark the active choice
+  with text and a check. Keep the original available from every choice.
+  Put a trash icon at the right of each card. Disable it for the original,
+  active choice and choices with completed sets. Removing an alternative
+  must leave the active exercise and its sets intact.
+- **SW-17a.2 · Compare.** Show each name, set count, completed count and
+  weight × reps by set. Distinguish planned targets, previous results and
+  current entries. Leave unknown values blank. Use each exercise's own history
+  and the current units. Dismissal leaves the selection and entries intact.
+- **SW-17a.3 · Switch.** Tap a choice to return to the logger. Retain each
+  exercise's pending edits, notes and completed sets. Only the remaining
+  work transfers. Keep the current rest timer and its owner. Count each
+  completed set once toward the shared workout position.
+- **SW-17a.4 · Verify.** Switch A → B → C → A before logging and after a
+  completed set on B. Reopen the draft and verify the active choice, each
+  exercise's entries, order and timer. Confirm that substitution alone
+  leaves the plan intact. Check duplicate names, long names and screen
+  readers. Review draft persistence and backup implications before coding.
+
+- **SW-18 · Rest expiry glow.** Use a soft green glow through all four rectangular corner tips with a rounded inward fade during the existing
+  single 450 ms expiry flash. Keep the gray overtime state. Suppress the glow
+  for reduced motion, paused time, restoration and background expiry. Check
+  light and dark themes and both 15-second adjustments.
+- **SW-19 · Long exercise names.** Prioritize the name in the picker. Allow
+  natural wrapping and place the source label below the name. A mint book
+  button beside each catalog result opens instructions without selecting the
+  exercise. Use a localized accessibility label and a 48 dp touch target.
+  Check the full name “Kneeling Cable Crunch With
+  Alternating Oblique Twists” and long custom names in the picker, strip and
+  live header. Verify narrow screens, large text and accessible full names.
