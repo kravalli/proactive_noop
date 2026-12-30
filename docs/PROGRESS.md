@@ -19,6 +19,108 @@ follow-ups in its working tree. Earlier feature records below retain their origi
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
 
+## 007 Android strength workout feedback
+
+The local branch `codex/007-workout-feedback` extends PR #26 at `f0003248`.
+The four tasks in [workout feedback](WORKOUT_FEEDBACK_PROMPTS.md) cover FR-004a.
+
+- SW-12 — The API 34 Demo run verified cancellation and release, selected
+  exercise, completed sets and rest ownership. Edge scrolling and reduced
+  motion during drag still need a physical walkthrough.
+- SW-13 and SW-15 — Touch input replaced the prefilled load with 16.25,
+  a second tap placed the caret and an outside tap cleared focus. The JVM
+  checks covered both decimal separators and unit conversion.
+- SW-14 — Completion and undo passed in Demo. The press indicator uses a
+  circular background inside the existing touch target. Press appearance
+  and screen-reader feedback remain to be checked on the phone.
+- SW-16 and SW-18 — Demo covered pause, resume, set-triggered resume,
+  adjustments, background expiry and reduced motion. JVM checks covered
+  repeated pauses and overtime. Process restart from the banner and light
+  theme need device checks.
+- SW-17 — Demo added and removed an alternative for an empty list. JVM
+  checks covered duplicate and self exclusions. Alternatives remain scoped
+  to the session. Shared names require an explicit choice of source.
+  Substitution after restoration needs a device walkthrough.
+- SW-19 — The full catalog name wrapped above its source and instructions
+  in Demo. German, narrow layouts and enlarged text remain to be checked.
+
+Windows JDK 17 built both debug flavors and the Demo instrumentation APK.
+The combined targeted JVM run passed 36 tests. The full run passed 6,846
+with six opt-in skips and no failures after regenerating the ignored Room
+schema snapshot. All three StrengthLoggerDemoTest cases passed. The
+localization audit against origin/main and diff checks passed. Independent
+review led to fixes for the held chip, second tap, draft restoration and
+exercise identity. Local captures are in android/captures/007-workout-feedback.
+
+The Full debug APK was installed on the Samsung SM-S938B (API 37) and the
+installed SHA-256 matched the tested APK. Espresso 3.5.1 failed before all
+three Demo tests with a missing InputManager.getInstance method. Direct
+ADB interaction with the Full app verified the German catalog name, weight
+replacement, keyboard dismissal, pause and resume with live HR, overtime,
+alternative addition and removal, and drag reordering with the active
+exercise and logged weight and reps retained. The temporary freehand
+workout was discarded. The phone press and glow animations were not timed.
+### SW-19 · Catalog instructions button
+
+The picker shows a mint book button beside the name. The API 34 Demo run
+verified the long catalog name, opening instructions and returning to the
+same result without adding an exercise. All three StrengthLoggerDemoTest
+cases and the localization audit passed. Both debug APKs and the Demo test
+APK built. The screenshot is in android/captures/007-workout-feedback/book-picker.png.
+The new Full debug build awaits Samsung USB reconnection.
+
+### SW-17a and SW-18 · Exercise chooser and rounded rest glow
+
+The Full debug APK was installed on the Samsung SM-S938B and its SHA-256
+matched the local build. The branch remains local for field testing.
+
+- SW-17a.1–2 — The seeded API 34 Demo run opened the bottom sheet, added
+  a custom alternative and displayed both choices with their set entries.
+  The chooser uses the current workout position and its own exercise identities.
+- SW-17a.3–4 — The Demo run switched A → B → A and removed B. The JVM
+  regression exercised A → B → C → A, a completed set on B, draft reopening,
+  notes, pending inputs, rest ownership and history in performed order.
+  Optional inactive snapshots and set order use the existing Android draft
+  JSON. Completed sessions store only performed sets in the existing format.
+  Legacy split substitutions and ambiguous catalog names need a device check.
+- SW-18 — The 450 ms expiry signal uses a rounded inward fade with green
+  at the rectangular corners. The Demo run checked expiry, overtime, pause,
+  backgrounding and reduced motion. The emulator captures are in
+  android/captures/007-workout-feedback/chooser.png and expiry.png.
+
+Independent review identified warm-up indexing, stale snapshots and chooser
+selection issues. The focused JVM run passed 15 tests, the full suite passed
+6,847 with six unrelated skips and no failures, and all three Demo tests
+passed. Both debug flavors and Demo instrumentation built. Localization and
+diff checks passed. The next step is a physical workout with multiple
+alternatives and a rest expiry on the Samsung.
+
+### SW-17a.1 · Single alternatives control
+
+The mint swap icon beside the exercise menu opens the chooser even when
+empty. The duplicate text action was removed. Both debug flavors built,
+the localization audit and independent review passed, and all three API 34
+Demo tests passed. The seeded test verified adding the first alternative,
+switching back and removing it. The local build awaits phone installation.
+
+### 007 · Final Android review
+
+The wearer accepted the swap-icon build on the Samsung. The subsequent
+revision removed the reusable Cue controls and retained Note. The chooser
+now shows a named trash icon at the right of each card, disabled for the
+original, the active choice and choices with completed sets. Removing an
+unused alternative also removes its pending entries and note.
+
+Independent review identified set numbering after a return to the same
+exercise and preservation of old substitutions. Both were corrected. The
+history test verifies the sequence 1, 1, 2 across Fly, Press and Fly.
+The API 34 Demo run verified the single swap icon, absence of Cue, removal
+via the trash icon, pause, glow and reordering. Both debug APKs and Demo
+instrumentation built on JDK 17. All three Demo tests passed. The full JVM
+suite ran 6,853 cases with six unrelated skips and no failures or errors.
+Localization, source hygiene, protocol examples, source references and diff
+checks passed. The final trash-icon build was checked on the emulator.
+
 ## 007 Combined Android strength workout field build
 
 The local branch codex/007-combined-workout integrates the seven follow-ups on

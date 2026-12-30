@@ -37,7 +37,7 @@ internal fun LiftPlanStore.Draft.planChange(): PlanChange? {
     }
     for ((id, parts) in pages) {
         val page = parts.first()
-        val rows = parts.flatMap { it.rows }
+        val rows = parts.flatMap { it.allRows }
         val warmups = rows.count { it.warmup }
         val sets = rows.size - warmups
         if (sets == 0 || warmups > 100) return null

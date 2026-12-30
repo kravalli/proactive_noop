@@ -55,7 +55,6 @@
     <string name="strength_restore">Przywróć</string>
     <string name="strength_manage">Zarządzaj</string>
     <string name="strength_active_draft">Aktywny szkic</string>
-    <string name="strength_saved_cue">Zapisana wskazówka</string>
     <string name="strength_linked_names">Powiązane nazwy</string>
     <string name="strength_shared_details">Wspólna nazwa lub zapisane szczegóły</string>
     <string name="strength_hide_help">Sugestia zniknie z listy. Zapisane treningi i szablony ją zachowają.</string>
@@ -76,14 +75,20 @@
     <string name="strength_imported_history">Importowana historia</string>
     <string name="strength_history">Historia</string>
     <string name="strength_exercise_note">Notatka</string>
-    <string name="strength_cue">Wskazówka wielokrotnego użytku</string>
     <string name="strength_edit_note">Edytuj notatkę</string>
     <string name="strength_picker_refs">Serie: %1$d (importowane: %2$d) · Odwołania w szablonach: %3$d</string>
     <string name="strength_change_order">Kolejność: %1$s</string>
     <string name="strength_change_sets">Serie: %1$s</string>
     <string name="strength_change_warmups">Serie rozgrzewkowe: %1$s</string>
-    <string name="strength_picker_source">%1$s · %2$s</string>
+    <string name="strength_instructions">Instrukcje</string>
+    <string name="strength_choose_exercise">Wybierz ćwiczenie</string>
+    <string name="strength_original">Oryginał</string>
+    <string name="strength_alternative">Alternatywa</string>
+    <string name="strength_active">Aktywne</string>
+    <string name="strength_alternatives">Alternatywy</string>
+    <string name="strength_add_alternative">Dodaj alternatywę</string>
+    <string name="strength_alternatives_scope">Zmiany dotyczą tylko tego treningu.</string>
     <string name="strength_position">%1$d/%2$d</string>
-    <string name="strength_cue_value">%1$s · %2$s</string>
+    <string name="strength_choice_label">%1$s · %2$s</string>
     <string name="strength_pause_range">%1$s – %2$s</string>
 </resources>

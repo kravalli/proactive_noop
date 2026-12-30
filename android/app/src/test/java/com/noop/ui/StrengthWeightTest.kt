@@ -21,6 +21,23 @@ class StrengthWeightTest {
     }
 
     @Test
+    fun alternativeNamesExcludeTheExerciseAndDuplicates() {
+        val page = StrengthPage(name = "Press", rows = emptyList(), alternatives = listOf("Fly"))
+        assertEquals(listOf("Fly"), com.noop.data.addAlternative(page.name, page.alternatives, " press "))
+        assertEquals(listOf("Fly"), com.noop.data.addAlternative(page.name, page.alternatives, "FLY"))
+        assertEquals(listOf("Fly", "Row"), com.noop.data.addAlternative(page.name, page.alternatives, " Row "))
+    }
+
+    @Test
+    fun pausedRestPreservesCountdownAndOvertimeAcrossRepeatedResumes() {
+        val state = com.noop.data.StrengthState(emptyList(), 1.0, restUntil = 90000)
+        val resumed = state.resumeRest(80000, 120000).resumeRest(122000, 150000)
+        assertEquals(8L, resumed.restSeconds(150000))
+        assertEquals(-2L, resumed.resumeRest(160000, 180000).restSeconds(180000))
+        assertEquals(0L, state.copy(restUntil = 0).resumeRest(80000, 120000).restUntil)
+    }
+
+    @Test
     fun expiryRequiresAnObservedCrossingAndRearmsAfterExtension() {
         val expiry = RestExpiry()
         check(!expiry.tick(1000, 2000))

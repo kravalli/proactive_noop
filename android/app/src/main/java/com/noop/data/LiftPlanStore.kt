@@ -26,12 +26,12 @@ internal data class LocalSuggestion(
     val imported: Int,
     val templates: Int,
     val draft: Boolean,
-    val cue: Boolean,
+    val hasLegacyCue: Boolean,
     val aliases: Boolean,
     val ambiguous: Boolean,
     val hidden: Boolean,
 ) {
-    val canDelete get() = rowId != null && !ambiguous && sets == 0 && templates == 0 && !draft && !cue && !aliases
+    val canDelete get() = rowId != null && !ambiguous && sets == 0 && templates == 0 && !draft && !hasLegacyCue && !aliases
     val keys get() = setOfNotNull(rowId?.let { "row:$it" }, "history:$name")
 }
 
@@ -199,7 +199,7 @@ internal class LiftPlanStore(
                 name, row?.id, groups.sumOf { it.count }, groups.filter { it.imported }.sumOf { it.count },
                 templates.count { references(it.exercise, it.strengthDetails, name) },
                 name in draftNames,
-                cue(name, null).isNotBlank(),
+                prefs.getString("cue:local:$name", "").orEmpty().isNotBlank(),
                 linkedNames(name, null).isNotEmpty() || preferences.any { (key, value) ->
                     key.startsWith("aliases:") && value is Set<*> && name in value
                 },
@@ -239,13 +239,6 @@ internal class LiftPlanStore(
     data class Performance(val session: LiftSessionRow, val sets: List<LiftSetEntity>)
 
     private fun identity(name: String, catalogId: String?) = catalogId?.let { "catalog:$it" } ?: "local:$name"
-
-    fun cue(name: String, catalogId: String?): String =
-        prefs.getString("cue:${identity(name, catalogId)}", "").orEmpty()
-
-    fun pinCue(name: String, catalogId: String?, value: String) {
-        prefs.edit().putString("cue:${identity(name, catalogId)}", value).apply()
-    }
 
     fun linkedNames(name: String, catalogId: String?): Set<String> =
         prefs.getStringSet("aliases:${identity(name, catalogId)}", emptySet()).orEmpty().toSet()
@@ -366,8 +359,8 @@ internal class LiftPlanStore(
     suspend fun saveStrength(id: String, state: StrengthState): Draft = withDraftLock {
         val draft = checkNotNull(openDraft())
         check(draft.id == id)
-        val targets = state.pages.mapIndexed { index, page ->
-            val previousIndex = draft.strength?.pages?.indexOfFirst { it.id == page.id } ?: index
+        val targets = state.recordingPages().mapIndexed { index, page ->
+            val previousIndex = draft.strength?.recordingPages()?.indexOfFirst { it.id == page.id } ?: index
             val previous = draft.targets.getOrNull(previousIndex)?.takeIf { it.exercise == page.name }
             previous ?: Target(page.name, page.rows.size.coerceAtLeast(1), null, null, null, page.rest)
         }
@@ -429,11 +422,12 @@ internal class LiftPlanStore(
             existing
         } else {
             val draft = checkNotNull(readDraft()).also { check(it.id == draftId && it.actual.isNotEmpty()) }
-            val completed = draft.strength?.pages?.flatMap { page -> page.rows.filter { it.done } }
+            val recorded = draft.strength?.recordingPages()
+            val completed = recorded?.flatMap { page -> page.rows.filter { it.done } }
             val row = LiftSessionRow(
                 note = draft.strength?.note?.ifBlank { null },
                 strengthDetails = draft.strength?.let { state ->
-                    state.copy(pages = state.pages.map { page ->
+                    state.copy(pages = checkNotNull(recorded).map { page ->
                         page.copy(rows = page.rows.filter { it.done })
                     }.filter { it.rows.isNotEmpty() }, selected = 0, restUntil = 0, restOwner = "").encode().toString()
                 },
@@ -446,17 +440,19 @@ internal class LiftPlanStore(
             db.withTransaction {
                 if (workout != null) db.whoopDao().upsertWorkouts(listOf(workout))
                 sessions.insertSessions(listOf(row))
-                val counts = mutableMapOf<Int, Int>()
+                val counts = mutableMapOf<String, Int>()
                 sessions.insertSets(draft.actual.mapIndexed { ordinal, actual ->
-                    val count = counts.getOrDefault(actual.exercise, 0) + 1
-                    counts[actual.exercise] = count
+                    val page = recorded?.get(actual.exercise)
+                    val key = page?.id ?: actual.exercise.toString()
+                    val count = counts.getOrDefault(key, 0) + 1
+                    counts[key] = count
                     LiftSetEntity(
                         id = "${draft.id}:$ordinal", deviceId = OWNER, sessionId = draft.id, ord = ordinal,
                         exercise = draft.targets[actual.exercise].exercise, setIndex = count,
                         weightKg = actual.kg, reps = actual.reps,
                         isWarmup = completed?.get(ordinal)?.warmup ?: false,
-                        note = draft.strength?.pages?.get(actual.exercise)?.note?.ifBlank { null },
-                        strengthDetails = draft.strength?.pages?.get(actual.exercise)?.let { page ->
+                        note = page?.note?.ifBlank { null },
+                        strengthDetails = page?.let {
                             JSONObject().put("catalog", page.catalogId).put("page", page.id).toString()
                         },
                     )
@@ -500,6 +496,7 @@ internal class LiftPlanStore(
 
 private object LiftPlanDraftCodec {
     fun referenceNames(draft: LiftPlanStore.Draft): Set<String> = buildSet {
+        draft.strength?.pages?.forEach { addAll(it.alternatives) }
         val record = JSONObject(encode(draft))
         for (key in listOf("targets", "original", "added")) {
             val targets = record.optJSONArray(key) ?: continue

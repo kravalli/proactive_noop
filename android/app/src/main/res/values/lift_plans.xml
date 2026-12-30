@@ -49,7 +49,6 @@
     <string name="lift_plans_pending">Pending sets: %1$d</string>
     <string name="workout_history_date_duration">%1$s · %2$s</string>
     <string name="strength_exercise_note">Note</string>
-    <string name="strength_cue">Reusable cue</string>
     <string name="strength_edit_note">Edit note</string>
     <string name="strength_catalog_unavailable">Catalog unavailable. Deletion is disabled.</string>
     <string name="strength_picker_failed">Could not update exercises. Reopen the picker to retry.</string>
@@ -58,7 +57,6 @@
     <string name="strength_restore">Restore</string>
     <string name="strength_manage">Manage</string>
     <string name="strength_active_draft">Active draft</string>
-    <string name="strength_saved_cue">Saved cue</string>
     <string name="strength_linked_names">Linked names</string>
     <string name="strength_shared_details">Shared name or saved exercise details</string>
     <string name="strength_hide_help">Hiding removes this suggestion from the picker. Saved workouts and templates keep it.</string>
@@ -79,9 +77,16 @@
     <string name="strength_imported_history">Imported history</string>
     <string name="strength_history">History</string>
     <string name="strength_picker_refs">%1$d sets (%2$d imported) · Template references: %3$d</string>
-    <string name="strength_picker_source">%1$s · %2$s</string>
+    <string name="strength_instructions">Instructions</string>
+    <string name="strength_choose_exercise">Choose exercise</string>
+    <string name="strength_original">Original</string>
+    <string name="strength_alternative">Alternative</string>
+    <string name="strength_active">Active</string>
+    <string name="strength_alternatives">Alternatives</string>
+    <string name="strength_add_alternative">Add alternative</string>
+    <string name="strength_alternatives_scope">Changes apply only to this workout.</string>
     <string name="strength_position">%1$d/%2$d</string>
-    <string name="strength_cue_value">%1$s · %2$s</string>
+    <string name="strength_choice_label">%1$s · %2$s</string>
     <string name="strength_pause_range">%1$s – %2$s</string>
     <string name="strength_change_order">Order: %1$s</string>
     <string name="strength_change_sets">%1$s sets</string>

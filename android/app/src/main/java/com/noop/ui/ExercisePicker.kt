@@ -1,6 +1,11 @@
 package com.noop.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -49,7 +54,13 @@ internal fun loadExercises(context: android.content.Context): List<ExerciseChoic
 }
 
 @Composable
-internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: Boolean = false, select: (ExerciseChoice) -> Unit) {
+internal fun ExercisePicker(
+    store: LiftPlanStore,
+    close: () -> Unit,
+    nameOnly: Boolean = false,
+    exactName: String? = null,
+    select: (ExerciseChoice) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
@@ -82,21 +93,21 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
     var muscle by remember { mutableStateOf("") }
     var equipment by remember { mutableStateOf("") }
     var details by remember { mutableStateOf<ExerciseChoice?>(null) }
-    val filtered = remember(query, muscle, equipment, choices) {
+    val filtered = remember(query, muscle, equipment, choices, exactName) {
         choices.filter {
-            it.name.contains(query.trim(), true) && (muscle.isEmpty() || muscle in it.muscles) &&
+            (exactName == null || it.name == exactName) && it.name.contains(query.trim(), true) && (muscle.isEmpty() || muscle in it.muscles) &&
                 (equipment.isEmpty() || it.equipment == equipment)
         }
     }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Add exercise") },
+        title = { Text(exactName ?: "Add exercise") },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, label = { Text("Search exercises") }, singleLine = true)
+                if (exactName == null) OutlinedTextField(query, { query = it }, label = { Text("Search exercises") }, singleLine = true)
                 if (catalog?.isEmpty() == true) Text(stringResource(R.string.strength_catalog_unavailable))
                 if (error) Text(stringResource(R.string.strength_picker_failed))
-                if (entries.any { it.hidden }) {
+                if (exactName == null && entries.any { it.hidden }) {
                     TextButton(onClick = {
                         showHidden = !showHidden
                         muscle = ""
@@ -104,16 +115,23 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
                         query = ""
                     }) { Text(if (showHidden) stringResource(R.string.strength_back_exercises) else stringResource(R.string.strength_hidden_exercises)) }
                 }
-                if (!showHidden) Row {
+                if (exactName == null && !showHidden) Row {
                     ExerciseFilter("Muscle", muscle, choices.flatMap { it.muscles }) { muscle = it }
                     ExerciseFilter("Equipment", equipment, choices.map { it.equipment }) { equipment = it }
                 }
-                if (loaded != null && !showHidden && query.isNotBlank() && entries.none { it.hidden && it.name == query.trim() }) {
+                if (loaded != null && !showHidden && query.isNotBlank() &&
+                    (!nameOnly || query.trim() !in names) && entries.none { it.hidden && it.name == query.trim() }
+                ) {
                     TextButton(onClick = { select(ExerciseChoice(query.trim())) }) { Text("Use custom name") }
+                }
+                if (exactName != null && loaded != null && entries.none { it.name == exactName } &&
+                    (catalog.isNullOrEmpty() || exactName !in names)
+                ) {
+                    TextButton(onClick = { select(ExerciseChoice(exactName)) }) { Text("Use custom name") }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(filtered) { item ->
-                        Row {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             val local = item.local
                             val source = when {
                                 local == null -> stringResource(R.string.strength_catalog)
@@ -124,7 +142,10 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
                             }
                             TextButton(onClick = { if (showHidden) review = local else select(item) },
                                 modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.strength_picker_source, item.name, source))
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(item.name, style = NoopType.body)
+                                    Text(source, style = NoopType.caption, color = Palette.textSecondary)
+                                }
                             }
                             if (local != null) {
                                 TextButton(onClick = { review = local }) {
@@ -132,7 +153,19 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
                                 }
                             }
                             if (item.id != null) {
-                                TextButton(onClick = { details = item }) { Text("Instructions") }
+                                IconButton(
+                                    onClick = { details = item },
+                                    modifier = Modifier.size(Metrics.minTouchTarget),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.MenuBook,
+                                        contentDescription = stringResource(R.string.strength_instructions),
+                                        tint = Palette.accent,
+                                        modifier = Modifier.size(Metrics.iconButton + Metrics.space4)
+                                            .background(Palette.accentMuted, RoundedCornerShape(Metrics.actionRadius))
+                                            .padding(Metrics.space8),
+                                    )
+                                }
                             }
                         }
                     }
@@ -162,7 +195,6 @@ internal fun ExercisePicker(store: LiftPlanStore, close: () -> Unit, nameOnly: B
                 LazyColumn {
                     item { Text(stringResource(R.string.strength_picker_refs, entry.sets, entry.imported, entry.templates)) }
                     if (entry.draft) item { Text(stringResource(R.string.strength_active_draft)) }
-                    if (entry.cue) item { Text(stringResource(R.string.strength_saved_cue)) }
                     if (entry.aliases) item { Text(stringResource(R.string.strength_linked_names)) }
                     if (entry.ambiguous) item { Text(stringResource(R.string.strength_shared_details)) }
                     item { Text(stringResource(R.string.strength_hide_help)) }

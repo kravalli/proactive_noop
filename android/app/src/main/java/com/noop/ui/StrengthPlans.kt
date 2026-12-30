@@ -590,7 +590,9 @@ private fun TargetEditor(store: LiftPlanStore, prompt: TargetPrompt, cancel: () 
     }.getOrNull()
     if (picker) {
         ExercisePicker(store, { picker = false }, nameOnly = alternative) { choice ->
-            if (alternative) alternatives = alternatives + choice.name
+            if (alternative) {
+                alternatives = com.noop.data.addAlternative(name, alternatives, choice.name)
+            }
             else {
                 name = choice.name
                 catalog = choice.id
@@ -616,7 +618,7 @@ private fun TargetEditor(store: LiftPlanStore, prompt: TargetPrompt, cancel: () 
                         Text("Remove $item")
                     }
                 }
-                TextButton(onClick = { alternative = true; picker = true }) { Text("Add alternative") }
+                TextButton(onClick = { alternative = true; picker = true }) { Text(stringResource(R.string.strength_add_alternative)) }
                 PlanField(sets, { sets = it }, R.string.lift_plans_sets, KeyboardType.Number)
                 PlanField(kg, { kg = it }, R.string.lift_plans_weight, KeyboardType.Decimal)
                 PlanField(rest, { rest = it }, R.string.lift_plans_rest, KeyboardType.Number)

@@ -68,6 +68,17 @@ Each explanation contains:
 
 **Acceptance criteria:** The approved Swift parity matrix is implemented or deviations are explicitly documented; supported workout lifecycle actions work in the appropriate state; completed sessions persist and remain accessible after app restart; demo workflows can be exercised without a real strap; live sensor and background behavior are validated separately on physical hardware when applicable. Any persistence or analytics changes require separate approval and migration/parity tests.
 
+### FR-004a — Android strength workout feedback
+
+The [strength workout specification](../specs/007-strength-workout-concept.md) defines
+eight follow-up checks (SW-12 through SW-19). The logger should support fast weight
+replacement, precise focus and completion feedback, animated reordering and a rest
+timer that freezes with the workout. Exercise alternatives should be discoverable
+from the current exercise. The [exercise chooser](../specs/007-strength-workout-concept.md)
+must compare the original and multiple alternatives and allow switching back
+without losing entries (SW-17a). The picker and logger must accommodate long names.
+
+
 ### FR-005 — Health visualizations and trends (P0)
 
 - Present sleep, recovery, strain, HRV, resting heart rate and other available metrics using readable charts and summaries.

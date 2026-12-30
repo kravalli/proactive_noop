@@ -1722,12 +1722,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleWorkoutPause() {
         val w = _activeWorkout.value ?: return
+        val draftId = w.strengthDraftId
+        if (draftId != null && w.pausedAtMs != null && strengthState.value == null) {
+            viewModelScope.launch {
+                restoreStrength(draftId)
+                if (strengthState.value != null) resumeStrength(draftId)
+            }
+            return
+        }
         val now = System.currentTimeMillis()
         val updated = if (w.pausedAtMs == null) {
             if (w.gpsEnabled) GpsSession.pause()
             w.copy(pausedAtMs = now)
         } else {
             if (w.gpsEnabled) GpsSession.resume()
+            if (w.strengthDraftId != null) {
+                val state = strengthState.value
+                if (state != null && state.restUntil != 0L) {
+                    updateStrength(state.resumeRest(w.pausedAtMs, now))
+                }
+            }
             w.copy(
                 pausedAtMs = null,
                 pausedDurationMs = w.pausedDurationMs + (now - w.pausedAtMs),
@@ -1800,11 +1814,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     internal suspend fun strengthPage(
         name: String, catalog: String?, started: Long, factor: Double,
         target: com.noop.data.LiftPlanStore.Target? = null,
+    ): com.noop.data.StrengthPage = strengthPageFromHistory(
+        name, catalog, factor, strengthStore.history(name, catalog, started).firstOrNull(),
+        target?.sets ?: 1, target,
+    )
+
+    internal fun strengthPageFromHistory(
+        name: String, catalog: String?, factor: Double,
+        prior: com.noop.data.LiftPlanStore.Performance?, setCount: Int,
+        target: com.noop.data.LiftPlanStore.Target? = null,
     ): com.noop.data.StrengthPage {
-        val prior = strengthStore.history(name, catalog, started).firstOrNull()
         val previous = prior?.sets.orEmpty().filterNot { it.isWarmup }
         val fallback = previous.lastOrNull { it.weightKg != null }?.weightKg
-        val rows = List(target?.sets ?: 1) { index ->
+        val rows = List(setCount) { index ->
             val weight = previous.getOrNull(index)?.weightKg ?: fallback ?: target?.kg
             com.noop.data.StrengthRow(load = weight?.let {
                 java.math.BigDecimal.valueOf(it * factor).setScale(2, java.math.RoundingMode.HALF_UP)
@@ -1824,7 +1846,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     internal suspend fun restoreStrength(id: String) {
         strengthWrite?.join()
+        val previous = strengthState.value
         val draft = strengthStore.activeDraft()?.takeIf { it.id == id }
+        if (strengthState.value !== previous) return
         if (draft == null) {
             if (_activeWorkout.value?.strengthDraftId == id) {
                 activeWorkoutStore.clear()
@@ -1845,7 +1869,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } + page.rows.drop(logged.size))
             }, factor,
         )
-        if (_activeWorkout.value?.strengthDraftId == id) updateStrength(state)
+        if (_activeWorkout.value?.strengthDraftId == id && strengthState.value === previous) updateStrength(state)
     }
 
     internal fun startStrength(draft: com.noop.data.LiftPlanStore.Draft, sport: Sport) {

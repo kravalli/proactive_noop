@@ -1,6 +1,17 @@
 package com.noop.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.TextRange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -41,6 +52,7 @@ internal fun StrengthSetRow(
     onReps: (String) -> Unit,
     onToggle: () -> Unit,
     onOptions: () -> Unit,
+    onFieldFocus: (Rect?) -> Unit,
 ) {
     val label = number?.let { "Set $it" } ?: "Warm-up"
     Row(
@@ -55,9 +67,11 @@ internal fun StrengthSetRow(
         ) {
             Text(number?.toString() ?: "W", color = Palette.textSecondary)
         }
-        SetEntry(load, unit, "$label weight", KeyboardType.Decimal, onLoad, Modifier.weight(1f), TextAlign.End)
+        SetEntry(load, unit, "$label weight", KeyboardType.Decimal, onLoad, Modifier.weight(1f), TextAlign.End, onFieldFocus)
         Text("×", Modifier.padding(horizontal = Metrics.space8), color = Palette.textSecondary)
-        SetEntry(reps, "reps", "$label reps", KeyboardType.Number, onReps, Modifier.weight(1f), TextAlign.Start)
+        SetEntry(reps, "reps", "$label reps", KeyboardType.Number, onReps, Modifier.weight(1f), TextAlign.Start, onFieldFocus)
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
         val ink = if (completed) Palette.active.accent else Palette.textSecondary
         Box(
             Modifier.size(Metrics.minTouchTarget)
@@ -68,18 +82,26 @@ internal fun StrengthSetRow(
                 .clickable(
                     role = Role.Button,
                     onClickLabel = if (completed) "Undo completion" else "Complete set",
+                    interactionSource = interaction,
+                    indication = null,
                     onClick = onToggle,
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(18.dp)) {
-                val stroke = 1.5.dp.toPx()
-                if (completed) {
-                    val joint = Offset(size.width * .38f, size.height * .76f)
-                    drawLine(ink, Offset(0f, size.height * .48f), joint, stroke)
-                    drawLine(ink, joint, Offset(size.width, size.height * .18f), stroke)
-                } else {
-                    drawCircle(ink, radius = (size.width - stroke) / 2, style = Stroke(stroke))
+            Box(
+                Modifier.size(Metrics.iconSmall + Metrics.space12)
+                    .background(if (pressed) Palette.accentMuted else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(18.dp)) {
+                    val stroke = 1.5.dp.toPx()
+                    if (completed) {
+                        val joint = Offset(size.width * .38f, size.height * .76f)
+                        drawLine(ink, Offset(0f, size.height * .48f), joint, stroke)
+                        drawLine(ink, joint, Offset(size.width, size.height * .18f), stroke)
+                    } else {
+                        drawCircle(ink, radius = (size.width - stroke) / 2, style = Stroke(stroke))
+                    }
                 }
             }
         }
@@ -95,15 +117,43 @@ private fun SetEntry(
     onChange: (String) -> Unit,
     modifier: Modifier,
     alignment: TextAlign,
+    onFieldFocus: (Rect?) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    var entry by remember { mutableStateOf(TextFieldValue(value)) }
+    val displayed = if (entry.text == value) entry else TextFieldValue(value, TextRange(value.length))
+    var selectOnTap by remember { mutableStateOf(false) }
     BasicTextField(
         cursorBrush = SolidColor(Palette.textPrimary),
         visualTransformation = if (keyboard == KeyboardType.Decimal) strengthWeightDisplay else VisualTransformation.None,
-        value = value,
-        onValueChange = onChange,
+        value = displayed,
+        onValueChange = { next ->
+            entry = if (selectOnTap && next.text == value && next.selection.collapsed) {
+                next.copy(selection = TextRange(0, value.length))
+            } else next
+            selectOnTap = false
+            if (next.text != value) onChange(next.text)
+        },
         modifier = modifier
-            .onFocusChanged { focused = it.isFocused }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (focused) selectOnTap = false
+                }
+            }
+            .onGloballyPositioned {
+                bounds = it.boundsInRoot()
+                if (focused) onFieldFocus(bounds)
+            }
+            .onFocusChanged {
+                if (focused != it.isFocused) {
+                    focused = it.isFocused
+                    onFieldFocus(if (focused) bounds else null)
+                    selectOnTap = focused && keyboard == KeyboardType.Decimal && value.isNotEmpty()
+                    if (selectOnTap) entry = displayed.copy(selection = TextRange(0, value.length))
+                }
+            }
             .background(
                 if (focused) Palette.accentMuted else androidx.compose.ui.graphics.Color.Transparent,
                 RoundedCornerShape(Metrics.actionRadius),
